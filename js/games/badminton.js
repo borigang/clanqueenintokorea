@@ -7,7 +7,7 @@ import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { POLY } from "../data/poly.js";
-import { ASSET, applyHDR, msaaTarget } from "../gfx.js";
+import { ASSET, applyHDR, msaaTarget, makeRenderer, perfGuard, isLow, shadowSize } from "../gfx.js";
 import { el, $, shuffle, sfx, buzz, pop, richSentence, RULE, clamp, lerp, ease } from "../util.js";
 
 const WIN = 11;
@@ -45,12 +45,8 @@ export function start(root, api) {
   root.append(wrap);
 
   // ── 렌더러 ──
-  const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  const renderer = makeRenderer(cv, { shadows: true });
   renderer.toneMappingExposure = 0.92;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#2a2620");
@@ -102,6 +98,7 @@ export function start(root, api) {
   const grade = new ShaderPass(GradeShader);
   composer.addPass(grade);
   composer.addPass(new OutputPass());
+  const perf = perfGuard(renderer, [composer]);
 
   function resize() {
     const r = wrap.getBoundingClientRect();
@@ -450,6 +447,7 @@ export function start(root, api) {
     W.update(T, dt, crowdCheer);
     fx.update(rdt, dt, slowAmt, confetti);
 
+    perf(raw);
     composer.render();
     raf = requestAnimationFrame(frame);
   }
@@ -557,7 +555,7 @@ function buildWorld(scene, renderer) {
   // 조명: 실사 HDRI(체육관)가 주광, 그림자용 천장광 하나
   const sun = new THREE.DirectionalLight("#fff2dc", 1.1);
   sun.position.set(2, 14, 4); sun.target.position.set(0, 0, 7);
-  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  sun.castShadow = true; sun.shadow.mapSize.set(shadowSize(2048), shadowSize(2048));
   Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 11, bottom: -11, near: 1, far: 30 });
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; sun.shadow.radius = 5;
   scene.add(sun, sun.target);
@@ -565,7 +563,7 @@ function buildWorld(scene, renderer) {
 
   // 실사 배경: 360° 체육관 사진을 바닥에 투영 (GroundedSkybox)
   const bgGroup = new THREE.Group(); scene.add(bgGroup);
-  Promise.all([import("three/addons/objects/GroundedSkybox.js"), new THREE.TextureLoader().loadAsync(ASSET("hdr/school_hall_bg.jpg"))]).then(([{ GroundedSkybox }, tex]) => {
+  Promise.all([import("three/addons/objects/GroundedSkybox.js"), new THREE.TextureLoader().loadAsync(ASSET(isLow() ? "hdr/school_hall_bg_2k.jpg" : "hdr/school_hall_bg.jpg"))]).then(([{ GroundedSkybox }, tex]) => {
     tex.mapping = THREE.EquirectangularReflectionMapping; tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 8; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter;
     const sky = new GroundedSkybox(tex, 1.7, 60, 96);
@@ -639,8 +637,8 @@ function buildWorld(scene, renderer) {
 
 // ────────────────────────── 실사 인물 (Mixamo 리그) ──────────────────────────
 async function loadHuman(name = HUMAN) {
-  const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
-  const g = await new GLTFLoader().loadAsync(ASSET(`models/${name}.glb`));
+  const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([import("three/addons/loaders/GLTFLoader.js"), import("three/addons/libs/meshopt_decoder.module.js")]);
+  const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(ASSET(`models/${name}.glb`)); // 압축(meshopt) 모델
   return g.scene;
 }
 // 도형 선수(드라이버)의 팔·다리 방향을 실사 모델 뼈대에 그대로 옮긴다

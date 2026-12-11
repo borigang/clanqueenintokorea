@@ -1,5 +1,5 @@
 // 🔴 거짓 단어 감별소 — 3D 감정 책상(배경) + 3D 도장(전경)
-import { THREE, V3, makeRenderer, studioEnv, applyHDR, applyPBR, makeComposer, canvasTex, glowTex, makeStamp, disposeScene } from "../gfx.js";
+import { THREE, V3, makeRenderer, studioEnv, applyHDR, applyPBR, makeComposer, canvasTex, glowTex, makeStamp, disposeScene, perfGuard, shadowSize } from "../gfx.js";
 import { ease, clamp, lerp } from "../util.js";
 
 export function createDesk(bgCanvas, fxCanvas) {
@@ -66,7 +66,7 @@ export function createDesk(bgCanvas, fxCanvas) {
   lamp.add(lb, ls, shade, bulb);
   const spot = new THREE.SpotLight("#ffd9a0", 95, 30, 0.7, 0.8, 1.5);
   spot.position.set(-2.8, 6.5, -3.6); spot.target.position.set(0.4, 0, 0.8);
-  spot.castShadow = true; spot.shadow.mapSize.set(1024, 1024); spot.shadow.bias = -0.0004; spot.shadow.radius = 4;
+  spot.castShadow = true; spot.shadow.mapSize.set(shadowSize(1024), shadowSize(1024)); spot.shadow.bias = -0.0004; spot.shadow.radius = 4;
   scene.add(spot, spot.target);
   scene.add(new THREE.HemisphereLight("#5a6aa0", "#2a120a", 0.25));
   const fill = new THREE.PointLight("#ff9a5a", 6, 14, 2); fill.position.set(4, 3, 4); scene.add(fill);
@@ -124,6 +124,7 @@ export function createDesk(bgCanvas, fxCanvas) {
   }
   addEventListener("resize", resize); resize();
 
+  const perf = perfGuard(renderer, [PP.composer]), perfFx = perfGuard(fxR);
   let raf = 0, alive = true, last = performance.now(), T = 0, pulse = 0;
   const pulseCol = new THREE.Color("#ffd9a0"), baseCol = new THREE.Color("#ffd9a0");
   function frame() {
@@ -138,7 +139,7 @@ export function createDesk(bgCanvas, fxCanvas) {
     for (let i = 0; i < DN; i++) { dp[i * 3 + 1] += dt * 0.08; dp[i * 3] += Math.sin(T + i) * dt * 0.02; if (dp[i * 3 + 1] > 5) dp[i * 3 + 1] = 0; }
     dg.attributes.position.needsUpdate = true;
     PP.u.uTime.value = T;
-    PP.composer.render();
+    perf(dt); PP.composer.render();
     // 전경 도장
     if (act) {
       const k = (now - act.t0) / 1000;
@@ -152,7 +153,7 @@ export function createDesk(bgCanvas, fxCanvas) {
       s.position.set(act.p.x, y, act.p.z); s.rotation.set(tilt, act.rot, tilt * 0.5); s.scale.set(act.sc, act.sc * sq, act.sc);
       shadow.position.set(act.p.x + y * 0.08, 0.001, act.p.z + y * 0.05);
       shadow.scale.setScalar(act.sc * (1.6 + y * 0.15)); shadow.material.opacity = 0.55 * (1 - y / 8) * op;
-      fxR.render(fxScene, fxCam);
+      perfFx(dt); fxR.render(fxScene, fxCam);
       if (k > 0.9) { s.visible = false; shadow.material.opacity = 0; fxR.render(fxScene, fxCam); act.done?.(); act = null; }
     }
     raf = requestAnimationFrame(frame);

@@ -1,6 +1,11 @@
 import { el, $, $$, esc, sfx, unlockAudio, isMuted, setMuted, gradeOf, fmtTime, wait, buzz } from "./util.js";
 import { net, initNet, createRoom, submitScore, watchScores, myScoreId, deleteScore, resetScores, canManage } from "./net.js";
 
+// 화질 설정 (gfx.js와 같은 저장 키)
+const lowQ = () => { try { return localStorage.getItem("vl-quality") === "low" || !!sessionStorage.getItem("vl-autolow"); } catch { return false; } };
+const Q_LABEL = { auto: "⚡ 자동", high: "✨ 고화질", low: "🔋 저사양" };
+const qPref = () => { try { return localStorage.getItem("vl-quality") || "auto"; } catch { return "auto"; } };
+
 const STAGES = {
   clock: {
     lv: "초급", color: "green", emoji: "🕰️", name: "시간을 맞추는 시계공", theme: "시제 · 동사 형태 어법",
@@ -59,7 +64,7 @@ function home() {
   app.innerHTML = "";
   const s = el("section", { class: "screen home" });
   s.innerHTML = `
-    <div class="topbar">${roomChip}<button class="icon-btn" id="mute" aria-label="소리">${isMuted() ? "🔇" : "🔊"}</button></div>
+    <div class="topbar">${roomChip}<button class="icon-btn q-btn" id="qual" aria-label="화질">${Q_LABEL[qPref()] || Q_LABEL.auto}</button><button class="icon-btn" id="mute" aria-label="소리">${isMuted() ? "🔇" : "🔊"}</button></div>
     <div class="hero" id="hero">
       <header class="logo">
         <div class="logo-en">VOCA<span>LEAGUE</span></div>
@@ -88,6 +93,12 @@ function home() {
       el("span", { class: "card-go" }, "▶")));
   });
   $("#nick", s).addEventListener("input", (e) => localStorage.setItem("vl.nick", e.target.value.trim().slice(0, 12)));
+  $("#qual", s).onclick = (e) => {
+    const order = ["auto", "high", "low"], next = order[(order.indexOf(qPref()) + 1) % 3];
+    try { localStorage.setItem("vl-quality", next); sessionStorage.removeItem("vl-autolow"); } catch {}
+    e.target.textContent = Q_LABEL[next];
+    toast(next === "auto" ? "자동: 폰이 버벅이면 스스로 화질을 낮춰요" : next === "high" ? "고화질: 항상 최고 화질 (최신 폰 추천)" : "저사양: 해상도·그림자·계단 보정을 낮춰 부드럽게");
+  };
   $("#mute", s).onclick = (e) => { setMuted(!isMuted()); e.target.textContent = isMuted() ? "🔇" : "🔊"; };
   $("#rank", s).onclick = () => ranking();
   $("#teacher", s).onclick = () => teacher();
@@ -104,13 +115,14 @@ function go(k) {
 }
 
 // ── 게임 설명 + 카운트다운 ──
+// ASSETS는 intro 시점에 계산 (화질 설정 반영)
 const ASSETS = {
-  clock: ["hdr/studio_small_09_1k.hdr"],
-  bad: ["hdr/school_hall_1k.hdr", "hdr/school_hall_bg.jpg", "models/Xbot.glb"],
-  forge: ["hdr/photo_studio_loft_hall_1k.hdr", "tex/wood_table_001_diff.jpg", "tex/wood_table_001_nor_gl.jpg", "tex/wood_table_001_rough.jpg", "tex/fabric_leather_02_nor_gl.jpg", "tex/fabric_leather_02_rough.jpg"],
+  clock: () => ["hdr/studio_small_09_512.hdr"],
+  bad: () => ["hdr/school_hall_512.hdr", lowQ() ? "hdr/school_hall_bg_2k.jpg" : "hdr/school_hall_bg.jpg", "models/Xbot.glb"],
+  forge: () => ["hdr/photo_studio_loft_hall_512.hdr", "tex/wood_table_001_diff.jpg", "tex/wood_table_001_nor_gl.jpg", "tex/wood_table_001_rough.jpg", "tex/fabric_leather_02_nor_gl.jpg", "tex/fabric_leather_02_rough.jpg"],
 };
 // 게임 설명을 읽는 동안 실사 에셋을 미리 받아 둠
-function prefetchStage(k) { if (hasWebGL() && ASSETS[k]) import("./gfx.js").then((g) => g.prefetch(ASSETS[k])).catch(() => {}); }
+function prefetchStage(k) { if (hasWebGL() && ASSETS[k]?.()) import("./gfx.js").then((g) => g.prefetch(ASSETS[k]())).catch(() => {}); }
 
 function intro(k) {
   prefetchStage(k);

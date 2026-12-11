@@ -1,11 +1,11 @@
 // 🟢 초급 · 시간을 맞추는 시계공 — 3D 스켈레톤 무브먼트
-import { THREE, V3, makeRenderer, studioEnv, applyHDR, makeComposer, canvasTex, glowTex, gearGeometry, MAT, disposeScene } from "../gfx.js";
+import { THREE, V3, makeRenderer, studioEnv, applyHDR, makeComposer, canvasTex, glowTex, gearGeometry, MAT, disposeScene, perfGuard, shadowSize } from "../gfx.js";
 import { TENSE, TENSE_BOSS, POINTS } from "../data/tense.js";
 import { el, $, shuffle, sfx, buzz, pop, shake, richSentence, RULE, clamp, ease, lerp } from "../util.js";
 
 const TIERS = [
-  { n: 5, lv: [1], sec: 11, name: "단서가 같은 문장에" },
-  { n: 5, lv: [2], sec: 10, name: "단서가 다른 절·앞 문장에" },
+  { n: 5, lv: [1], sec: 11, name: "기본 시계" },
+  { n: 5, lv: [2], sec: 10, name: "응용 시계" },
   { n: 4, lv: [3], sec: 9, name: "고난도 시계" },
   { n: 1, lv: [4], sec: 14, name: "보스 시계 · 빈칸 두 개" },
 ];
@@ -45,6 +45,7 @@ export function start(root, api) {
   const M = buildMovement(scene);
   const PP = makeComposer(renderer, scene, camera, { bloom: [0.3, 0.4, 0.92], lens: 1 });
   const U = PP.u;
+  const perf = perfGuard(renderer, [PP.composer]);
   U.uVig.value = 0.25; U.uCA.value = 0.0025; U.uLensR.value = 0.405;
 
   let lensPx = 100;
@@ -69,6 +70,7 @@ export function start(root, api) {
 
   // ── 상태 ──
   const used = new Set();
+  const typeCnt = {};
   let solved = 0, score = 0, answered = 0, correct = 0, asked = 0;
   const wrongs = [];
   const t0 = performance.now();
@@ -86,7 +88,10 @@ export function start(root, api) {
     const bank = t.lv[0] === 4 ? TENSE_BOSS : TENSE.filter((x) => t.lv.includes(x.lv));
     let pool = bank.filter((x) => !used.has(x));
     if (!pool.length) { bank.forEach((x) => used.delete(x)); pool = bank.filter((x) => x !== q); }
-    q = shuffle(pool)[0]; used.add(q); asked++;
+    // 유형 고르게: 지금까지 가장 적게 나온 유형 중에서 무작위
+    const least = Math.min(...pool.map((x) => typeCnt[x.p] || 0));
+    q = shuffle(pool.filter((x) => (typeCnt[x.p] || 0) === least))[0];
+    typeCnt[q.p] = (typeCnt[q.p] || 0) + 1; used.add(q); asked++;
     qSec = t.sec;
     $("#ck-n").textContent = Math.min(solved + 1, TOTAL);
     $("#ck-tag").innerHTML = `<span class="tier">${t.lv[0] === 4 ? "🔔 BOSS" : t.name}</span>`;
@@ -230,6 +235,7 @@ export function start(root, api) {
     U.uDesat.value = lerp(U.uDesat.value, frozen ? 0.15 : 0, dt * 6);
     U.uRed.value = S.red; U.uFlash.value = S.flash * 0.5; U.uFlashCol.value.copy(S.flashCol); U.uTime.value = T;
     PP.bloom.strength = 0.3 + S.flash * 0.5 + S.clear * 0.5;
+    perf(dt);
     PP.composer.render();
     raf = requestAnimationFrame(frame);
   }
@@ -245,7 +251,7 @@ function buildMovement(scene) {
   // 조명
   const key = new THREE.SpotLight("#ffe2b0", 34, 30, 0.55, 0.65, 1.6);
   key.position.set(-3.5, 8, 3.5); key.target.position.set(0, 0, 0);
-  key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0004; key.shadow.radius = 3;
+  key.castShadow = true; key.shadow.mapSize.set(shadowSize(1024), shadowSize(1024)); key.shadow.bias = -0.0004; key.shadow.radius = 3;
   scene.add(key, key.target);
   const rim = new THREE.PointLight("#7fa8ff", 9, 12, 2); rim.position.set(3, 2.2, -3); scene.add(rim);
   const warm = new THREE.PointLight("#ffb86b", 4, 10, 2); warm.position.set(2.5, 1.5, 2.5); scene.add(warm);

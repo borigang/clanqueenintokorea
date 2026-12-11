@@ -3,8 +3,8 @@ import { TENSE, TENSE_BOSS, POINTS } from "../data/tense.js";
 import { el, $, shuffle, sfx, buzz, pop, shake, fitCanvas, richSentence, RULE, clamp, ease, lerp } from "../util.js";
 
 const TIERS = [
-  { n: 5, lv: [1], sec: 11, name: "단서가 같은 문장에" },
-  { n: 5, lv: [2], sec: 10, name: "단서가 다른 절·앞 문장에" },
+  { n: 5, lv: [1], sec: 11, name: "기본 시계" },
+  { n: 5, lv: [2], sec: 10, name: "응용 시계" },
   { n: 4, lv: [3], sec: 9, name: "고난도 시계" },
   { n: 1, lv: [4], sec: 14, name: "보스 시계 · 빈칸 두 개" },
 ];
@@ -30,6 +30,7 @@ export function start(root, api) {
 
   // ── 상태 ──
   const used = new Set();
+  const typeCnt = {};
   let solved = 0, score = 0, answered = 0, correct = 0, asked = 0;
   const wrongs = [];
   const t0 = performance.now();
@@ -52,7 +53,10 @@ export function start(root, api) {
     const bank = t.lv[0] === 4 ? TENSE_BOSS : TENSE.filter((x) => t.lv.includes(x.lv));
     let pool = bank.filter((x) => !used.has(x));
     if (!pool.length) { bank.forEach((x) => used.delete(x)); pool = bank.filter((x) => x !== q); }
-    q = shuffle(pool)[0]; used.add(q); asked++;
+    // 유형 고르게: 지금까지 가장 적게 나온 유형 중에서 무작위
+    const least = Math.min(...pool.map((x) => typeCnt[x.p] || 0));
+    q = shuffle(pool.filter((x) => (typeCnt[x.p] || 0) === least))[0];
+    typeCnt[q.p] = (typeCnt[q.p] || 0) + 1; used.add(q); asked++;
     qSec = t.sec;
     $("#ck-n").textContent = Math.min(solved + 1, TOTAL);
     $("#ck-tag").innerHTML = `<span class="tier">${t.lv[0] === 4 ? "🔔 BOSS" : t.name}</span>`;

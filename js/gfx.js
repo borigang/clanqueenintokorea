@@ -10,12 +10,50 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 export { THREE };
 export const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
+// ── 화질: auto(기본) | high | low ──
+// auto는 처음엔 고화질로 시작하고, 실제로 프레임이 떨어지면 해상도를 단계적으로 낮춘 뒤
+// 같은 접속 동안 다음 스테이지는 저사양으로 시작한다.
+const QKEY = "vl-quality", AUTOLOW = "vl-autolow";
+export function qualityPref() { try { return localStorage.getItem(QKEY) || "auto"; } catch { return "auto"; } }
+export function isLow() {
+  const p = qualityPref();
+  if (p === "low") return true;
+  if (p === "high") return false;
+  try { if (sessionStorage.getItem(AUTOLOW)) return true; } catch {}
+  const mem = navigator.deviceMemory, cores = navigator.hardwareConcurrency;
+  return !!((mem && mem <= 2) || (cores && cores <= 2));
+}
+export const basePixelRatio = () => (isLow() ? 1 : Math.min(devicePixelRatio || 1, 2));
+export const shadowSize = (n) => (isLow() ? Math.max(512, n / 2) : n);
+
+// 매 프레임 perf(dt초) 호출 → 2초 평균 FPS가 낮으면 픽셀 비율을 낮춤
+export function perfGuard(renderer, composers = []) {
+  let acc = 0, n = 0, warm = 2;
+  const steps = [1.5, 1.25, 1, 0.8];
+  return (dt) => {
+    if (qualityPref() === "high" || !(dt > 0) || dt > 0.5) return;
+    if (warm > 0) { warm -= dt; return; }
+    acc += dt; n++;
+    if (acc < 2) return;
+    const fps = n / acc; acc = 0; n = 0;
+    if (fps >= 38) return;
+    if (fps < 30) { try { sessionStorage.setItem(AUTOLOW, "1"); } catch {} }
+    const cur = renderer.getPixelRatio(), next = steps.find((s) => s < cur - 0.01);
+    if (!next) return;
+    renderer.setPixelRatio(next);
+    composers.forEach((c) => c.setPixelRatio(next));
+    warm = 1;
+    console.info(`[화질] ${fps.toFixed(0)}fps → 픽셀 비율 ${next}`);
+  };
+}
+
 export function makeRenderer(canvas, { alpha = false, shadows = false } = {}) {
-  const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha, powerPreference: "high-performance" });
-  r.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  const low = isLow();
+  const r = new THREE.WebGLRenderer({ canvas, antialias: !low, alpha, powerPreference: "high-performance" });
+  r.setPixelRatio(basePixelRatio());
   r.toneMapping = THREE.ACESFilmicToneMapping;
   r.toneMappingExposure = 1.0;
-  if (shadows) { r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; }
+  if (shadows) { r.shadowMap.enabled = true; r.shadowMap.type = low ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; }
   return r;
 }
 
@@ -26,7 +64,7 @@ const once = (k, f) => { if (!_cache.has(k)) _cache.set(k, f().catch((e) => { _c
 export function loadHDR(name) {
   return once("hdr:" + name, async () => {
     const { RGBELoader } = await import("three/addons/loaders/RGBELoader.js");
-    const t = await new RGBELoader().loadAsync(ASSET(`hdr/${name}_1k.hdr`));
+    const t = await new RGBELoader().loadAsync(ASSET(`hdr/${name}_512.hdr`));
     t.mapping = THREE.EquirectangularReflectionMapping;
     return t;
   });
@@ -55,7 +93,7 @@ export function loadTex(file, { srgb = true, repeat = null } = {}) {
 // PBR 세트를 재질에 입힘 (도착하는 대로)
 export function applyPBR(mat, name, { repeat = null, normal = 1, keepColor = false, map = true } = {}) {
   return Promise.all([
-    loadTex(`${name}_diff.jpg`, { repeat }), loadTex(`${name}_nor_gl.jpg`, { srgb: false, repeat }), loadTex(`${name}_rough.jpg`, { srgb: false, repeat }),
+    map ? loadTex(`${name}_diff.jpg`, { repeat }) : null, loadTex(`${name}_nor_gl.jpg`, { srgb: false, repeat }), loadTex(`${name}_rough.jpg`, { srgb: false, repeat }),
   ]).then(([d, n, r]) => {
     if (map) mat.map = d;
     mat.normalMap = n; mat.normalScale.set(normal, normal); mat.roughnessMap = r;
@@ -88,7 +126,7 @@ export function makeComposer(renderer, scene, camera, { bloom = [0.6, 0.5, 0.85]
 
 // 후처리 경로에서도 계단 현상 없게 MSAA 렌더타깃
 export function msaaTarget() {
-  return new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+  return new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: isLow() ? 0 : 4 });
 }
 
 const Grade = {

@@ -4,9 +4,9 @@
 
 | 단계 | 게임 | 주제 | 문제 은행 |
 |---|---|---|---|
-| 🟢 초급 | 시간을 맞추는 시계공 | 시제·동사 형태 어법 (7개 포인트) | 70문항 + 보스 6 |
-| 🟡 중급 | 다의어 배드민턴 | 수능 고난도 다의어 | 24단어 × 뜻 3 × 문장 4 = 288문장 |
-| 🔴 고급 | 거짓 단어 감별소 | 문맥상 적절하지 않은 낱말 | 자체 제작 모의고사형 지문 14개 (후보 70개) |
+| 🟢 초급 | 시간을 맞추는 시계공 | 시제·동사 형태 어법 (7개 포인트) | 95문항 (유형 7 × 난이도 3, 고르게 출제) + 보스 12 |
+| 🟡 중급 | 다의어 배드민턴 | 수능 고난도 다의어 | 36단어 × 뜻 3 × 문장 4 = 432문장 |
+| 🔴 고급 | 거짓 단어 감별소 | 문맥상 적절하지 않은 낱말 | 자체 제작 모의고사형 지문 22개 (후보 110개) |
 
 **점수:** 정답 +100 · 남은 1초당 +10 · 단계 클리어 +500 · 등급 S/A/B/C(정답률)
 
@@ -51,5 +51,6 @@ firestore.rules       Firestore 보안 규칙
 문제를 추가하려면 `js/data/` 파일에 같은 형식으로 한 줄씩 넣으면 됩니다.
 
 ## 그래픽 에셋 출처
-- HDRI·텍스처(`assets/hdr`, `assets/tex`): [Poly Haven](https://polyhaven.com) — CC0 (school_hall, studio_small_09, photo_studio_loft_hall, wood_table_001, fabric_leather_02)
-- 상대 선수 모델(`assets/models/Xbot.glb`): three.js 예제 모델 (Mixamo 리그). 다른 Mixamo 캐릭터(.glb)로 바꾸려면 `assets/models/`에 넣고 `js/games/badminton.js`의 `HUMAN` 값을 파일 이름으로 바꾸면 됩니다.
+- HDRI·텍스처(`assets/hdr`, `assets/tex`): [Poly Haven](https://polyhaven.com) — CC0 (school_hall, studio_small_09, photo_studio_loft_hall, wood_table_001, fabric_leather_02). HDR은 밝기 정보를 유지한 채 512px로 줄여 용량을 약 1/4로 줄였습니다.
+- 상대 선수 모델(`assets/models/Xbot.glb`): three.js 예제 모델 (Mixamo 리그). 다른 Mixamo 캐릭터(.glb)로 바꾸려면 `assets/models/`에 넣고 `js/games/badminton.js`의 `HUMAN` 값을 파일 이름으로 바꾸면 됩니다. (기본 모델은 애니메이션을 빼고 meshopt로 압축해 2.9MB → 0.37MB)
+- 화질: 홈 화면 오른쪽 위 버튼으로 ⚡자동 / ✨고화질 / 🔋저사양 전환. 자동은 프레임이 떨어지면 해상도를 스스로 낮춥니다.
