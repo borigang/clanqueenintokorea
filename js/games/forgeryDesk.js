@@ -1,4 +1,4 @@
-// 🔴 위조 단어 감별소 — 3D 감정 책상(배경) + 3D 도장(전경)
+// 🔴 거짓 단어 감별소 — 3D 감정 책상(배경) + 3D 도장(전경)
 import { THREE, V3, makeRenderer, studioEnv, applyHDR, applyPBR, makeComposer, canvasTex, glowTex, makeStamp, disposeScene } from "../gfx.js";
 import { ease, clamp, lerp } from "../util.js";
 
@@ -108,7 +108,7 @@ export function createDesk(bgCanvas, fxCanvas) {
   const sun = new THREE.DirectionalLight("#fff0d0", 1.5); sun.position.set(-3, 8, 4); fxScene.add(sun);
   const fxCam = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
   fxCam.position.set(0, 20, 0); fxCam.up.set(0, 0, -1); fxCam.lookAt(0, 0, 0);
-  const stamps = { red: makeStamp("위조", "#d1262c"), gray: makeStamp("진품", "#6b6b6b") };
+  const stamps = { red: makeStamp("거짓", "#d1262c"), gray: makeStamp("진실", "#6b6b6b") };
   Object.values(stamps).forEach((s) => { s.visible = false; fxScene.add(s); });
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.5, 32), new THREE.MeshBasicMaterial({ map: glowTex(), color: "#000", transparent: true, opacity: 0, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; fxScene.add(shadow);

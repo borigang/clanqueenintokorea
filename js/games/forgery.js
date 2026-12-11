@@ -1,4 +1,4 @@
-// 🔴 고급 · 위조 단어 감별소
+// 🔴 고급 · 거짓 단어 감별소
 import { PASSAGES } from "../data/forgery.js";
 import { el, $, esc, shuffle, sfx, buzz, pop, shake, RULE, clamp } from "../util.js";
 
@@ -52,7 +52,7 @@ export function start(root, api) {
     P = { plan, src, shown, forged, found: new Set(), done: new Set(), endAt: performance.now() + plan.sec * 1000, sec: plan.sec, state: "hunt", restoring: null, penalty: 0 };
     $("#fg-n").textContent = idx + 1;
     $("#fg-head").innerHTML = `<div class="fg-no">감정 의뢰서 No.${String(idx + 1).padStart(2, "0")} <span>${esc(src.t)} · 모의고사형</span></div>
-      <div class="fg-ins">${plan.boss ? "🔴 <b>BOSS</b> · 위조 단어가 <b>1개일 수도, 2개일 수도</b> 있습니다. 다 찾았다면 <b>감정 종료</b>." : "다음 글의 밑줄 친 부분 중, 문맥상 낱말의 쓰임이 <b>적절하지 않은</b> 것을 찾아 위조 도장을 찍으세요."}</div>`;
+      <div class="fg-ins">${plan.boss ? "🔴 <b>BOSS</b> · 거짓 단어가 <b>1개일 수도, 2개일 수도</b> 있습니다. 다 찾았다면 <b>감정 종료</b>." : "다음 글의 밑줄 친 부분 중, 문맥상 낱말의 쓰임이 <b>적절하지 않은</b> 것을 찾아 거짓 도장을 찍으세요."}</div>`;
     render();
     $("#fg-note").innerHTML = "";
     const sheet = $("#fg-sheet"); sheet.className = "fg-sheet"; sheet.innerHTML = "";
@@ -113,13 +113,13 @@ export function start(root, api) {
       P.found.add(i);
       score += RULE.correct; upd();
       P.state = "stamping";
-      stampAt(btn, "위조", "red", () => { pop("+100", r.left + r.width / 2, r.top - 10, "good"); render(); });
+      stampAt(btn, "거짓", "red", () => { pop("+100", r.left + r.width / 2, r.top - 10, "good"); render(); });
       setTimeout(() => restore(i), desk ? 800 : 550);
     } else {
       P.bad = P.bad || new Set(); P.bad.add(i);
       P.endAt -= 10000;
-      stampAt(btn, "진품", "gray", () => { pop("−10초", r.left + r.width / 2, r.top - 10, "bad"); sfx.bad(); desk?.pulse("#ff3b3b"); });
-      wrongs.push({ head: `${P.src.t} 지문`, q: sentenceOf(i), a: `${P.src.c[i].o} 는 진품 (적절한 쓰임)`, mine: "위조로 오판", e: "문맥에 맞는 단어를 위조로 판정해 10초가 차감되었습니다." });
+      stampAt(btn, "진실", "gray", () => { pop("−10초", r.left + r.width / 2, r.top - 10, "bad"); sfx.bad(); desk?.pulse("#ff3b3b"); });
+      wrongs.push({ head: `${P.src.t} 지문`, q: sentenceOf(i), a: `${P.src.c[i].o} 는 진실 (적절한 쓰임)`, mine: "거짓으로 오판", e: "문맥에 맞는 단어를 거짓로 판정해 10초가 차감되었습니다." });
       render();
     }
   }
@@ -132,7 +132,7 @@ export function start(root, api) {
     sheet.className = "fg-sheet show";
     sheet.innerHTML = "";
     sheet.append(
-      el("div", { class: "sh-h" }, el("b", {}, "복원"), " 위조된 ", el("s", {}, c.f), " 자리에 들어갈 원래 단어는?"),
+      el("div", { class: "sh-h" }, el("b", {}, "복원"), " 거짓으로 바뀐 ", el("s", {}, c.f), " 자리에 들어갈 원래 단어는?"),
       el("div", { class: "sh-opts" }, ...shuffle([c.o, ...c.d]).map((w) => el("button", { class: "rbtn", onclick: (e) => pickRestore(w, e.currentTarget) }, w))));
   }
 
@@ -171,7 +171,7 @@ export function start(root, api) {
       sheet.append(el("button", { class: "btn primary", onclick: () => load() }, idx + 1 >= PLAN.length ? "감정 결과 보기 ▶" : "다음 지문 ▶"));
     } else {
       P.state = "hunt";
-      sheet.append(el("div", { class: "sh-more" }, "🔍 아직 위조품이 남아 있을지도…"), el("button", { class: "btn ghost", onclick: () => bossDone() }, "감정 종료 · 제출"));
+      sheet.append(el("div", { class: "sh-more" }, "🔍 아직 거짓 단어가 남아 있을지도…"), el("button", { class: "btn ghost", onclick: () => bossDone() }, "감정 종료 · 제출"));
     }
   }
 
@@ -214,7 +214,7 @@ export function start(root, api) {
     const sheet = $("#fg-sheet");
     sheet.className = "fg-sheet show"; sheet.innerHTML = "";
     sheet.append(
-      el("div", { class: "sh-clue bad" }, el("span", { class: "tag" }, early ? "놓친 위조품" : "⏱ 시간 초과"),
+      el("div", { class: "sh-clue bad" }, el("span", { class: "tag" }, early ? "놓친 거짓 단어" : "⏱ 시간 초과"),
         ...missed.map((i) => el("p", {}, el("b", {}, `${P.src.c[i].f} → ${P.src.c[i].o}`), " ", P.src.c[i].e))),
       el("button", { class: "btn primary", onclick: () => load() }, idx + 1 >= PLAN.length ? "감정 결과 보기 ▶" : "다음 지문 ▶"));
   }

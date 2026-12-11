@@ -199,7 +199,7 @@ export const MAT = {
 };
 
 // ── 도장 (나무 손잡이 + 황동 + 고무면) ──
-export function makeStamp(text = "위조", ink = "#d1262c") {
+export function makeStamp(text = "거짓", ink = "#d1262c") {
   const g = new THREE.Group();
   const pts = [];
   const prof = [[0, 0], [0.26, 0], [0.26, 0.06], [0.2, 0.1], [0.12, 0.2], [0.1, 0.55], [0.14, 0.7], [0.2, 0.82], [0.18, 0.95], [0.08, 1.02], [0, 1.03]];

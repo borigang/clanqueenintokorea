@@ -1,6 +1,6 @@
-// 🔴 고급 · 위조 단어 감별소 — 자체 제작 모의고사형 지문
+// 🔴 고급 · 거짓 단어 감별소 — 자체 제작 모의고사형 지문
 // 지문 속 {0}~{4} 자리에 c[i] 단어가 들어감.
-// o = 원래 단어, f = 위조(반의어), d = 복원 오답 2개, k = 근거가 되는 구절, e = 해설
+// o = 원래 단어, f = 거짓(반의어), d = 복원 오답 2개, k = 근거가 되는 구절, e = 해설
 export const PASSAGES = [
   { t: "심리", x: "When people are offered too many options, they often feel less {0} with their final choice. In one well-known study, shoppers who saw twenty-four kinds of jam were far less likely to buy any than those who saw only six. More options {1} the mental effort needed to compare them, and they also make it easier to {2} that some alternative would have been better. In this way, an abundance of choice can {3} rather than free us. Wise decision makers therefore {4} their options before they start comparing.",
     c: [

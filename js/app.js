@@ -23,13 +23,13 @@ const STAGES = {
     ],
   },
   forge: {
-    lv: "고급", color: "red", emoji: "🔍", name: "위조 단어 감별소", theme: "문맥상 적절하지 않은 낱말",
+    lv: "고급", color: "red", emoji: "🔍", name: "거짓 단어 감별소", theme: "문맥상 적절하지 않은 낱말",
     load: () => import("./games/forgery.js"),
     rules: [
-      "모의고사형 지문의 밑줄 단어 중 <b>반의어로 바꿔치기된 위조품</b>을 찾아 도장을 찍으세요.",
+      "모의고사형 지문의 밑줄 단어 중 <b>반의어로 바꿔치기된 거짓 단어</b>를 찾아 도장을 찍으세요.",
       "찾았다면 원래 단어를 골라 <b>복원</b>까지 해야 만점.",
-      "진품에 도장을 찍으면 <b>−10초</b>.",
-      "지문 7개 (1~3: 60초 · 4~6: 50초 · 보스: 위조품 1~2개, 70초)",
+      "올바른 단어에 도장을 찍으면 <b>−10초</b>.",
+      "지문 7개 (1~3: 60초 · 4~6: 50초 · 보스: 거짓 단어 1~2개, 70초)",
     ],
   },
 };
@@ -347,7 +347,7 @@ function art(k) {
   return `<svg viewBox="0 0 100 100"><rect x="18" y="12" width="54" height="70" rx="4" fill="#f7f0de" stroke="#c9b98f" stroke-width="2"/>
     <g stroke="#9c8f72" stroke-width="2.5" stroke-linecap="round"><line x1="26" y1="26" x2="64" y2="26"/><line x1="26" y1="36" x2="58" y2="36"/><line x1="26" y1="46" x2="64" y2="46"/><line x1="26" y1="56" x2="50" y2="56"/></g>
     <line x1="38" y1="40" x2="56" y2="40" stroke="#ff5a5f" stroke-width="2"/>
-    <g transform="rotate(-14 66 64)"><rect x="46" y="52" width="40" height="22" rx="3" fill="none" stroke="#ff5a5f" stroke-width="3.5"/><text x="66" y="68" text-anchor="middle" font-size="12" font-weight="900" fill="#ff5a5f" font-family="sans-serif">위조</text></g></svg>`;
+    <g transform="rotate(-14 66 64)"><rect x="46" y="52" width="40" height="22" rx="3" fill="none" stroke="#ff5a5f" stroke-width="3.5"/><text x="66" y="68" text-anchor="middle" font-size="12" font-weight="900" fill="#ff5a5f" font-family="sans-serif">거짓</text></g></svg>`;
 }
 
 // ── 시작 ──

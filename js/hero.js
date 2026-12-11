@@ -36,7 +36,7 @@ export function mountHero(host) {
   const racket = makeRacket("#ffc93c"); racket.scale.setScalar(4.2); racket.position.set(0.9, -2.0, -0.4); racket.rotation.set(0.2, 0.3, 0.5); scene.add(racket);
 
   // 도장 (고급)
-  const stamp = makeStamp("위조", "#d1262c"); stamp.scale.setScalar(1.3); stamp.position.set(2.05, -0.2, 0); stamp.rotation.set(0.5, -0.5, -0.3); scene.add(stamp);
+  const stamp = makeStamp("거짓", "#d1262c"); stamp.scale.setScalar(1.3); stamp.position.set(2.05, -0.2, 0); stamp.rotation.set(0.5, -0.5, -0.3); scene.add(stamp);
 
   // 별가루
   const N = 220, pos = new Float32Array(N * 3);
