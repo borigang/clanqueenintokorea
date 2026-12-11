@@ -213,6 +213,11 @@ code { background: rgba(255,255,255,.08); padding: 1px 5px; border-radius: 5px; 
 .mbtn.ok { background: #16855a; border-color: #5ff0b0; } .mbtn.no { background: #8a2a2e; border-color: #ff8a8d; animation: shake .45s; }
 .mbtn:disabled:not(.ok):not(.no) { opacity: .4; }
 
+.g3d .bd-sent { background: rgba(10,16,40,.72); backdrop-filter: blur(6px); }
+.bd-slowtag { position: absolute; left: 14px; top: calc(96px + var(--safe-t)); z-index: 6; display: flex; align-items: center; gap: 7px; font: 700 11px var(--num); letter-spacing: .25em; color: #cfe0ff; opacity: 0; transition: opacity .3s; }
+.bd-slowtag i { width: 8px; height: 8px; border-radius: 50%; background: var(--red); box-shadow: 0 0 8px var(--red); animation: blink .6s infinite alternate; }
+.bd-slowtag.show { opacity: 1; }
+
 /* 감별소 */
 .g-forge { display: flex; flex-direction: column; height: 100dvh; background: radial-gradient(120% 60% at 50% 0%, #2a1520, #0f0a12 70%); }
 .fg-time { position: relative; height: 18px; border-radius: 9px; background: rgba(255,255,255,.08); overflow: hidden; }

@@ -14,7 +14,7 @@ const STAGES = {
   },
   bad: {
     lv: "중급", color: "yellow", emoji: "🏸", name: "다의어 배드민턴", theme: "수능 고난도 다의어",
-    load: () => import("./games/badminton.js"),
+    load: () => (hasWebGL() ? import("./games/badminton.js").catch((e) => { console.warn("3D 로드 실패 → 2D", e); return import("./games/badminton2d.js"); }) : import("./games/badminton2d.js")),
     rules: [
       "상대가 친 셔틀콕이 날아오면 <b>슬로우 모션</b>!",
       "문장 속 강조된 단어의 <b>뜻</b>을 3개 중에서 고르면 스매시.",
@@ -34,6 +34,7 @@ const STAGES = {
   },
 };
 const ORDER = ["clock", "bad", "forge"];
+function hasWebGL() { try { return !!document.createElement("canvas").getContext("webgl2"); } catch { return false; } }
 
 const app = $("#app");
 let cleanup = null;
@@ -330,5 +331,8 @@ function art(k) {
   $("#app").innerHTML = `<div class="boot"><div class="logo-en">VOCA<span>LEAGUE</span></div><p>불러오는 중…</p></div>`;
   await initNet();
   home();
+  // 3D 엔진 미리 받아 두기 (게임 시작 대기 시간 줄이기)
+  const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1200));
+  if (hasWebGL()) idle(() => import("three").catch(() => {}));
   document.addEventListener("pointerdown", unlockAudio, { once: true });
 })();
