@@ -6,6 +6,7 @@ const lowQ = () => { try { return localStorage.getItem("vl-quality") === "low" |
 const Q_LABEL = { auto: "⚡ 자동", high: "✨ 고화질", low: "🔋 저사양" };
 const qPref = () => { try { return localStorage.getItem("vl-quality") || "auto"; } catch { return "auto"; } };
 
+let heroReady = Promise.resolve();
 const STAGES = {
   clock: {
     lv: "초급", color: "green", emoji: "🕰️", name: "시간을 맞추는 시계공", theme: "시제 · 동사 형태 어법",
@@ -104,7 +105,7 @@ function home() {
   $("#teacher", s).onclick = () => teacher();
   if (hasWebGL()) {
     const host = $("#hero", s);
-    import("./hero.js").then((m) => { if (host.isConnected && !heroOff) { heroOff = m.mountHero(host); host.classList.add("on"); } }).catch((e) => console.warn(e));
+    heroReady = import("./hero.js").then((m) => { if (host.isConnected && !heroOff) { heroOff = m.mountHero(host); host.classList.add("on"); } }).catch((e) => console.warn(e));
   }
 }
 
@@ -122,10 +123,94 @@ const ASSETS = {
   forge: () => ["hdr/photo_studio_loft_hall_512.hdr", "tex/wood_table_001_diff.jpg", "tex/wood_table_001_nor_gl.jpg", "tex/wood_table_001_rough.jpg", "tex/fabric_leather_02_nor_gl.jpg", "tex/fabric_leather_02_rough.jpg"],
 };
 // 게임 설명을 읽는 동안 실사 에셋을 미리 받아 둠
-function prefetchStage(k) { if (hasWebGL() && ASSETS[k]?.()) import("./gfx.js").then((g) => g.prefetch(ASSETS[k]())).catch(() => {}); }
+// ── 스테이지 로딩: 3D 엔진 + 에셋을 진행률과 함께 받아 둠 (브라우저 캐시에 남아 게임에서 바로 사용) ──
+const stageJobs = {};
+function fetchProgress(url, onBytes) {
+  return fetch(url).then(async (r) => {
+    if (!r.ok) throw new Error(r.status);
+    const total = +r.headers.get("content-length") || 0;
+    if (!r.body?.getReader) { await r.arrayBuffer(); return; }
+    const rd = r.body.getReader(); let got = 0;
+    for (;;) { const { done, value } = await rd.read(); if (done) break; got += value.length; onBytes(got, total); }
+  });
+}
+function stageLoad(k) {
+  if (stageJobs[k]) return stageJobs[k];
+  const files = hasWebGL() ? ASSETS[k]() : [];
+  const parts = files.map(() => ({ got: 0, total: 400e3 }));
+  const mod = { got: 0, total: hasWebGL() ? 700e3 : 50e3 }; // 게임 코드 + three.js
+  const job = { got: 0, total: 1, done: false };
+  const upd = () => {
+    job.got = parts.reduce((a, p) => a + Math.min(p.got, p.total), 0) + mod.got;
+    job.total = parts.reduce((a, p) => a + p.total, 0) + mod.total;
+  };
+  const pf = files.map((f, i) => fetchProgress(new URL("../assets/" + f, import.meta.url).href, (g, t) => { if (t) parts[i].total = t; parts[i].got = g; upd(); })
+    .catch(() => {}).finally(() => { parts[i].got = parts[i].total; upd(); }));
+  const pm = STAGES[k].load().catch(() => {}).finally(() => { mod.got = mod.total; upd(); });
+  upd();
+  job.promise = Promise.all([...pf, pm]).then(() => { job.done = true; });
+  return (stageJobs[k] = job);
+}
+const LOAD_MSG = { clock: "시계 부품을 조립하는 중…", bad: "체육관 조명을 켜는 중…", forge: "감정 책상을 정리하는 중…" };
+const TIPS = {
+  clock: [
+    "as soon as · until · if 뒤에는 <b>미래라도 현재형</b>!",
+    "yesterday · ago · When 의문문은 <b>현재완료와 함께 못 써요</b>.",
+    "<b>had p.p.</b> = 기준이 되는 과거보다 더 이전의 일",
+    "I wish + <b>과거</b> = 지금의 반대 · I wish + <b>had p.p.</b> = 과거의 반대",
+    "must have p.p. <b>틀림없이 ~했다</b> · should have p.p. <b>~했어야 했는데</b>",
+    "주어가 '~되는' 대상이면 <b>수동태(be p.p.)</b>부터 의심!",
+  ],
+  bad: [
+    "다의어는 <b>품사</b>부터 확인! 명사인지 동사인지에 따라 뜻이 갈려요.",
+    "뒤의 <b>전치사</b>가 힌트: account <b>for</b> = 차지하다 · subject <b>to</b> = ~받기 쉬운",
+    "주어가 <b>사람인지 사물인지</b> 보면 뜻이 보여요.",
+    "연속 정답이면 <b>점프 스매시</b>가 나가요!",
+    "점수가 오를수록 슬로우 시간이 <b>짧아져요</b>. 집중!",
+  ],
+  forge: [
+    "but · however · instead 뒤에서 <b>흐름이 뒤집혀요</b>.",
+    "<b>근거 구절</b>을 먼저 찾고, 밑줄 단어를 반대말로 바꿔 넣어 보세요.",
+    "거짓 단어는 대부분 원래 단어의 <b>반의어</b>예요.",
+    "올바른 단어에 도장을 찍으면 <b>−10초</b>! 확실할 때만 쾅.",
+    "보스 지문은 거짓 단어가 <b>1개일 수도, 2개일 수도</b> 있어요.",
+  ],
+};
+async function loading(k) {
+  const job = stageLoad(k);
+  if (job.done) return;
+  const st = STAGES[k], tips = [...TIPS[k]].sort(() => Math.random() - 0.5);
+  const o = el("div", { class: `loader c-${st.color}` });
+  o.innerHTML = `<div class="ld-art">${art(k)}</div>
+    <span class="lv">${st.lv}</span><b class="ld-title">${st.name}</b>
+    <p class="ld-sub">${LOAD_MSG[k]}</p>
+    <div class="ld-bar"><i></i></div><div class="ld-pct">0%</div>
+    <div class="ld-tip"><small>💡 TIP</small><p></p></div>
+    <button class="btn ghost ld-skip hidden">기다리지 않고 시작</button>`;
+  document.body.append(o);
+  const bar = o.querySelector(".ld-bar i"), pct = o.querySelector(".ld-pct"), tipP = o.querySelector(".ld-tip p"), skip = o.querySelector(".ld-skip");
+  let ti = 0; const showTip = () => { tipP.innerHTML = tips[ti++ % tips.length]; tipP.classList.remove("in"); void tipP.offsetWidth; tipP.classList.add("in"); };
+  showTip(); const tipT = setInterval(showTip, 2800);
+  let shown = 0, raf = 0;
+  const draw = () => {
+    const target = job.done ? 1 : Math.min(0.99, job.got / job.total);
+    shown += (target - shown) * 0.12;
+    bar.style.width = (shown * 100).toFixed(1) + "%"; pct.textContent = Math.floor(shown * 100) + "%";
+    raf = requestAnimationFrame(draw);
+  };
+  draw();
+  const t0 = performance.now();
+  const skipT = setTimeout(() => skip.classList.remove("hidden"), 10000);
+  await Promise.race([job.promise, new Promise((r) => (skip.onclick = r))]);
+  await wait(Math.max(0, 700 - (performance.now() - t0))); // 너무 빨리 깜빡이지 않게
+  shown = 1; bar.style.width = "100%"; pct.textContent = "100%"; cancelAnimationFrame(raf);
+  clearInterval(tipT); clearTimeout(skipT);
+  await wait(220);
+  o.classList.add("out"); await wait(280); o.remove();
+}
 
 function intro(k) {
-  prefetchStage(k);
+  stageLoad(k);
   const st = STAGES[k];
   const m = modal(`intro c-${st.color}`);
   m.box.innerHTML = `
@@ -136,7 +221,7 @@ function intro(k) {
     <div class="score-rule">정답 <b>+100</b> · 남은 1초당 <b>+10</b> · 클리어 <b>+500</b></div>
     <div class="row"><button class="btn ghost" data-x>뒤로</button><button class="btn primary" data-go>시작!</button></div>`;
   m.box.querySelector("[data-x]").onclick = () => m.close();
-  m.box.querySelector("[data-go]").onclick = async () => { unlockAudio(); m.close(); await countdown(); play(k); };
+  m.box.querySelector("[data-go]").onclick = async () => { unlockAudio(); m.close(); await loading(k); await countdown(); play(k); };
 }
 
 async function countdown() {
@@ -364,9 +449,14 @@ function art(k) {
 
 // ── 시작 ──
 (async function boot() {
-  $("#app").innerHTML = `<div class="boot"><div class="logo-en">VOCA<span>LEAGUE</span></div><p>불러오는 중…</p></div>`;
-  await initNet();
+    await initNet();
   home();
+  // 첫 로딩 화면: 글꼴 + 홈 3D가 준비되면(최대 4초) 사라짐
+  const bootEl = document.getElementById("boot");
+  if (bootEl) {
+    await Promise.race([Promise.all([document.fonts?.ready, heroReady]), wait(4000)]);
+    bootEl.classList.add("done"); setTimeout(() => bootEl.remove(), 600);
+  }
   // 3D 엔진 미리 받아 두기 (게임 시작 대기 시간 줄이기)
   const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1200));
   if (hasWebGL()) idle(() => import("three").catch(() => {}));
