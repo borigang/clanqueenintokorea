@@ -18,7 +18,7 @@ const STAGES = {
     ],
   },
   bad: {
-    lv: "중급", color: "yellow", emoji: "🏸", name: "다의어 배드민턴", theme: "수능 고난도 다의어",
+    lv: "중급", color: "yellow", emoji: "🏸", name: "다의어 배드민턴", theme: "고등 다의어",
     load: () => load3d("badminton", "badminton2d"),
     rules: [
       "상대가 친 셔틀콕이 날아오면 <b>슬로우 모션</b>!",
