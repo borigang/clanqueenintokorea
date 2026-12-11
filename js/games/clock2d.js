@@ -3,10 +3,10 @@ import { TENSE, TENSE_BOSS, POINTS } from "../data/tense.js";
 import { el, $, shuffle, sfx, buzz, pop, shake, fitCanvas, richSentence, RULE, clamp, ease, lerp } from "../util.js";
 
 const TIERS = [
-  { n: 5, lv: [1], sec: 8, name: "단서가 같은 문장에" },
-  { n: 5, lv: [2], sec: 7, name: "단서가 다른 절·앞 문장에" },
-  { n: 4, lv: [3], sec: 6, name: "가정법 · 조동사의 시간" },
-  { n: 1, lv: [4], sec: 10, name: "보스 시계 · 빈칸 두 개" },
+  { n: 5, lv: [1], sec: 11, name: "단서가 같은 문장에" },
+  { n: 5, lv: [2], sec: 10, name: "단서가 다른 절·앞 문장에" },
+  { n: 4, lv: [3], sec: 9, name: "고난도 시계" },
+  { n: 1, lv: [4], sec: 14, name: "보스 시계 · 빈칸 두 개" },
 ];
 const TOTAL = TIERS.reduce((a, t) => a + t.n, 0);
 const FX_LABEL = { now: "▶ 지금 이 순간", perf: "⟳ 과거 → 지금까지", past: "⟲ 과거 한 시점", back2: "⟲⟲ 과거의 과거", mirror: "⇋ 현실의 반대 (가정)", ques: "? 과거에 대한 추측·후회", gear: "⚙ 거꾸로 맞물린 톱니 (수동)" };

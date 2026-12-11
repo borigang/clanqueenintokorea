@@ -1,5 +1,5 @@
 // 첫 화면 3D 장면: 세 게임의 상징(톱니·셔틀콕·도장)이 떠다니는 무대
-import { THREE, V3, makeRenderer, studioEnv, makeComposer, gearGeometry, MAT, makeStamp, glowTex, disposeScene } from "./gfx.js";
+import { THREE, V3, makeRenderer, studioEnv, applyHDR, makeComposer, gearGeometry, MAT, makeStamp, glowTex, disposeScene } from "./gfx.js";
 import { makeShuttle, makeRacket } from "./games/badminton.js";
 
 export function mountHero(host) {
@@ -10,6 +10,7 @@ export function mountHero(host) {
   scene.background = null;
   renderer.setClearColor(0x000000, 0);
   studioEnv(renderer, scene, 0.45);
+  applyHDR(renderer, scene, "studio_small_09", 0.5);
   const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
   camera.position.set(0, 0.2, 9);
   const PP = makeComposer(renderer, scene, camera, { bloom: [0.4, 0.5, 0.9] });

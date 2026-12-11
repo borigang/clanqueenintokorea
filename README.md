@@ -49,3 +49,7 @@ firestore.rules       Firestore 보안 규칙
 ```
 
 문제를 추가하려면 `js/data/` 파일에 같은 형식으로 한 줄씩 넣으면 됩니다.
+
+## 그래픽 에셋 출처
+- HDRI·텍스처(`assets/hdr`, `assets/tex`): [Poly Haven](https://polyhaven.com) — CC0 (school_hall, studio_small_09, photo_studio_loft_hall, wood_table_001, fabric_leather_02)
+- 상대 선수 모델(`assets/models/Xbot.glb`): three.js 예제 모델 (Mixamo 리그). 다른 Mixamo 캐릭터(.glb)로 바꾸려면 `assets/models/`에 넣고 `js/games/badminton.js`의 `HUMAN` 값을 파일 이름으로 바꾸면 됩니다.

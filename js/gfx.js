@@ -19,6 +19,52 @@ export function makeRenderer(canvas, { alpha = false, shadows = false } = {}) {
   return r;
 }
 
+// ── 실사 에셋 (Poly Haven CC0 HDRI·PBR 텍스처) ──
+export const ASSET = (p) => new URL("../assets/" + p, import.meta.url).href;
+const _cache = new Map();
+const once = (k, f) => { if (!_cache.has(k)) _cache.set(k, f().catch((e) => { _cache.delete(k); throw e; })); return _cache.get(k); };
+export function loadHDR(name) {
+  return once("hdr:" + name, async () => {
+    const { RGBELoader } = await import("three/addons/loaders/RGBELoader.js");
+    const t = await new RGBELoader().loadAsync(ASSET(`hdr/${name}_1k.hdr`));
+    t.mapping = THREE.EquirectangularReflectionMapping;
+    return t;
+  });
+}
+// HDRI를 조명/반사 환경으로 (로딩 전엔 기존 환경 유지)
+export async function applyHDR(renderer, scene, name, intensity = 1, rotY = 0) {
+  try {
+    const hdr = await loadHDR(name);
+    if (!renderer.getContext() || renderer.getContext().isContextLost()) return;
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const env = pmrem.fromEquirectangular(hdr).texture; pmrem.dispose();
+    scene.environment = env; scene.environmentIntensity = intensity;
+    scene.environmentRotation.y = rotY;
+    return env;
+  } catch (e) { console.warn("HDR", e); }
+}
+export function loadTex(file, { srgb = true, repeat = null } = {}) {
+  return once("tex:" + file, () => new THREE.TextureLoader().loadAsync(ASSET("tex/" + file))).then((t0) => {
+    const t = t0.clone(); t.needsUpdate = true;
+    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    t.anisotropy = 8;
+    if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); }
+    return t;
+  });
+}
+// PBR 세트를 재질에 입힘 (도착하는 대로)
+export function applyPBR(mat, name, { repeat = null, normal = 1, keepColor = false, map = true } = {}) {
+  return Promise.all([
+    loadTex(`${name}_diff.jpg`, { repeat }), loadTex(`${name}_nor_gl.jpg`, { srgb: false, repeat }), loadTex(`${name}_rough.jpg`, { srgb: false, repeat }),
+  ]).then(([d, n, r]) => {
+    if (map) mat.map = d;
+    mat.normalMap = n; mat.normalScale.set(normal, normal); mat.roughnessMap = r;
+    if (map && !keepColor) mat.color.set("#ffffff");
+    mat.needsUpdate = true; return mat;
+  }).catch((e) => console.warn("PBR", e));
+}
+export function prefetch(list) { list.forEach((f) => fetch(ASSET(f)).catch(() => {})); }
+
 export function studioEnv(renderer, scene, intensity = 1) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -29,7 +75,7 @@ export function studioEnv(renderer, scene, intensity = 1) {
 
 // 후처리: 렌더 → 블룸 → 색보정(틴트·비네트·색수차·루페 렌즈) → 출력
 export function makeComposer(renderer, scene, camera, { bloom = [0.6, 0.5, 0.85], lens = 0 } = {}) {
-  const composer = new EffectComposer(renderer);
+  const composer = new EffectComposer(renderer, msaaTarget());
   composer.addPass(new RenderPass(scene, camera));
   const bl = new UnrealBloomPass(new THREE.Vector2(256, 256), ...bloom);
   composer.addPass(bl);
@@ -38,6 +84,11 @@ export function makeComposer(renderer, scene, camera, { bloom = [0.6, 0.5, 0.85]
   composer.addPass(grade);
   composer.addPass(new OutputPass());
   return { composer, bloom: bl, grade, u: grade.uniforms };
+}
+
+// 후처리 경로에서도 계단 현상 없게 MSAA 렌더타깃
+export function msaaTarget() {
+  return new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
 }
 
 const Grade = {

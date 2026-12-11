@@ -1,13 +1,13 @@
 // 🟢 초급 · 시간을 맞추는 시계공 — 3D 스켈레톤 무브먼트
-import { THREE, V3, makeRenderer, studioEnv, makeComposer, canvasTex, glowTex, gearGeometry, MAT, disposeScene } from "../gfx.js";
+import { THREE, V3, makeRenderer, studioEnv, applyHDR, makeComposer, canvasTex, glowTex, gearGeometry, MAT, disposeScene } from "../gfx.js";
 import { TENSE, TENSE_BOSS, POINTS } from "../data/tense.js";
 import { el, $, shuffle, sfx, buzz, pop, shake, richSentence, RULE, clamp, ease, lerp } from "../util.js";
 
 const TIERS = [
-  { n: 5, lv: [1], sec: 8, name: "단서가 같은 문장에" },
-  { n: 5, lv: [2], sec: 7, name: "단서가 다른 절·앞 문장에" },
-  { n: 4, lv: [3], sec: 6, name: "가정법 · 조동사의 시간" },
-  { n: 1, lv: [4], sec: 10, name: "보스 시계 · 빈칸 두 개" },
+  { n: 5, lv: [1], sec: 11, name: "단서가 같은 문장에" },
+  { n: 5, lv: [2], sec: 10, name: "단서가 다른 절·앞 문장에" },
+  { n: 4, lv: [3], sec: 9, name: "고난도 시계" },
+  { n: 1, lv: [4], sec: 14, name: "보스 시계 · 빈칸 두 개" },
 ];
 const TOTAL = TIERS.reduce((a, t) => a + t.n, 0);
 const FX_LABEL = { now: "▶ 지금 이 순간", perf: "⟳ 과거 → 지금까지", past: "⟲ 과거 한 시점", back2: "⟲⟲ 과거의 과거", mirror: "⇋ 현실의 반대 (가정)", ques: "? 과거에 대한 추측·후회", gear: "⚙ 거꾸로 맞물린 톱니 (수동)" };
@@ -37,6 +37,7 @@ export function start(root, api) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#0a0705");
   studioEnv(renderer, scene, 0.32);
+  applyHDR(renderer, scene, "studio_small_09", 0.4);
   renderer.toneMappingExposure = 0.9;
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
   const CAM = V3(0, 6.4, 4.3);

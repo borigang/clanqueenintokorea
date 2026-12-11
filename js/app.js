@@ -9,7 +9,7 @@ const STAGES = {
       "멈춘 시계 속 문장의 <b>빈칸</b>에 맞는 동사 형태 톱니를 고르세요.",
       "정답이면 <b>째깍!</b> 시곗바늘이 그 시제의 시간으로 움직여요.",
       "틀리면 <b>덜컹!</b> 문장 속 진짜 단서와 해설을 보여 줘요.",
-      "시계 15개 수리 (1~5: 8초 · 6~10: 7초 · 11~14: 6초 · 보스: 10초)",
+      "시계 15개 수리 (1~5: 11초 · 6~10: 10초 · 11~14: 9초 · 보스: 14초)",
     ],
   },
   bad: {
@@ -104,7 +104,16 @@ function go(k) {
 }
 
 // ── 게임 설명 + 카운트다운 ──
+const ASSETS = {
+  clock: ["hdr/studio_small_09_1k.hdr"],
+  bad: ["hdr/school_hall_1k.hdr", "hdr/school_hall_bg.jpg", "models/Xbot.glb"],
+  forge: ["hdr/photo_studio_loft_hall_1k.hdr", "tex/wood_table_001_diff.jpg", "tex/wood_table_001_nor_gl.jpg", "tex/wood_table_001_rough.jpg", "tex/fabric_leather_02_nor_gl.jpg", "tex/fabric_leather_02_rough.jpg"],
+};
+// 게임 설명을 읽는 동안 실사 에셋을 미리 받아 둠
+function prefetchStage(k) { if (hasWebGL() && ASSETS[k]) import("./gfx.js").then((g) => g.prefetch(ASSETS[k])).catch(() => {}); }
+
 function intro(k) {
+  prefetchStage(k);
   const st = STAGES[k];
   const m = modal(`intro c-${st.color}`);
   m.box.innerHTML = `

@@ -1,5 +1,5 @@
 // 🔴 위조 단어 감별소 — 3D 감정 책상(배경) + 3D 도장(전경)
-import { THREE, V3, makeRenderer, studioEnv, makeComposer, canvasTex, glowTex, makeStamp, disposeScene } from "../gfx.js";
+import { THREE, V3, makeRenderer, studioEnv, applyHDR, applyPBR, makeComposer, canvasTex, glowTex, makeStamp, disposeScene } from "../gfx.js";
 import { ease, clamp, lerp } from "../util.js";
 
 export function createDesk(bgCanvas, fxCanvas) {
@@ -9,6 +9,7 @@ export function createDesk(bgCanvas, fxCanvas) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#0c0708");
   studioEnv(renderer, scene, 0.25);
+  applyHDR(renderer, scene, "photo_studio_loft_hall", 0.3);
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 80);
   const CAM = V3(0, 11, 3.2);
   camera.position.copy(CAM); camera.lookAt(0, 0, 0.2);
@@ -28,6 +29,7 @@ export function createDesk(bgCanvas, fxCanvas) {
   }, { repeat: [2, 2] });
   const desk = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshPhysicalMaterial({ map: wood, roughness: 0.35, clearcoat: 0.7, clearcoatRoughness: 0.3 }));
   desk.rotation.x = -Math.PI / 2; desk.receiveShadow = true; scene.add(desk);
+  applyPBR(desk.material, "wood_table_001", { repeat: [4, 4], normal: 0.8 }).then((m) => { if (m) { m.color.set("#8a5a44"); m.clearcoatRoughness = 0.18; } });
   // 가죽 패드
   const leather = canvasTex(1024, 1024, (c, w, h) => {
     c.fillStyle = "#123a2a"; c.fillRect(0, 0, w, h);
@@ -37,6 +39,7 @@ export function createDesk(bgCanvas, fxCanvas) {
   });
   const pad = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.04, 9.2), new THREE.MeshStandardMaterial({ map: leather, roughness: 0.75 }));
   pad.position.set(0, 0.02, 0.3); pad.receiveShadow = true; scene.add(pad);
+  applyPBR(pad.material, "fabric_leather_02", { repeat: [3, 4], normal: 1.2, map: false });
 
   // 서류 더미
   const oldPaper = canvasTex(512, 700, (c, w, h) => {
@@ -100,6 +103,7 @@ export function createDesk(bgCanvas, fxCanvas) {
   fxR.setClearColor(0x000000, 0);
   const fxScene = new THREE.Scene();
   studioEnv(fxR, fxScene, 0.35);
+  applyHDR(fxR, fxScene, "photo_studio_loft_hall", 0.35);
   fxScene.add(new THREE.HemisphereLight("#fff3dc", "#3a2010", 0.55));
   const sun = new THREE.DirectionalLight("#fff0d0", 1.5); sun.position.set(-3, 8, 4); fxScene.add(sun);
   const fxCam = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
