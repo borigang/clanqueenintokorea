@@ -61,6 +61,7 @@ export const sfx = {
   clunk: () => { tone(90, 0.3, { type: "square", v: 0.14, slide: -30 }); noise(0.25, { v: 0.25, hp: 60, lp: 700 }); },
   whoosh: () => noise(0.35, { v: 0.12, hp: 400, lp: 3000 }),
   slow: () => tone(220, 0.8, { type: "sine", v: 0.12, slide: -140, attack: 0.05 }),
+  hit: () => { noise(0.05, { v: 0.22, hp: 2500 }); tone(900, 0.06, { type: "triangle", v: 0.1, slide: -300 }); },
   smash: () => { noise(0.12, { v: 0.4, hp: 1500 }); tone(520, 0.12, { type: "triangle", v: 0.2, slide: 400 }); },
   thud: () => { tone(110, 0.2, { v: 0.25, slide: -50 }); noise(0.1, { v: 0.15, lp: 600 }); },
   stamp: () => { tone(70, 0.25, { type: "sine", v: 0.35, slide: -30 }); noise(0.12, { v: 0.3, hp: 80, lp: 1500 }); },

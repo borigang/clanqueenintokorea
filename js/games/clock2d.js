@@ -55,7 +55,7 @@ export function start(root, api) {
     q = shuffle(pool)[0]; used.add(q); asked++;
     qSec = t.sec;
     $("#ck-n").textContent = Math.min(solved + 1, TOTAL);
-    $("#ck-tag").innerHTML = `<span class="pt">${POINTS[q.p]}</span><span class="tier">${t.lv[0] === 4 ? "🔔 BOSS" : t.name}</span>`;
+    $("#ck-tag").innerHTML = `<span class="tier">${t.lv[0] === 4 ? "🔔 BOSS" : t.name}</span>`;
     $("#ck-sent").innerHTML = richSentence(q.s);
     const box = $("#ck-opts"); box.innerHTML = ""; box.classList.remove("hidden");
     $("#ck-fb").classList.add("hidden");
@@ -116,7 +116,7 @@ export function start(root, api) {
   function playFx(fx) {
     const now = performance.now();
     const h0 = S.hourA, m0 = S.minA;
-    const lab = $("#ck-fxl"); lab.textContent = FX_LABEL[fx] || ""; lab.className = "ck-fxlabel show fx-" + fx;
+    const lab = $("#ck-fxl"); lab.textContent = ""; lab.className = "ck-fxlabel";
     setTimeout(() => lab.classList.remove("show"), 1400);
     S.frozen = 0;
     const TAU = Math.PI * 2;

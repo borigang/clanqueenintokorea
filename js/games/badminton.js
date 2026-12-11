@@ -30,13 +30,14 @@ export function start(root, api) {
     el("div", { class: "hud-score" }, el("small", {}, "SCORE"), el("b", { id: "bd-score" }, "0")));
   const chips = el("div", { class: "bd-words" }, ...words.map((w) => el("span", {}, w.w)));
   const banner = el("div", { class: "bd-banner", id: "bd-banner" });
+  const shotEl = el("div", { class: "bd-shot", id: "bd-shot" });
   const slowTag = el("div", { class: "bd-slowtag", id: "bd-slowtag" }, el("i"), "SLOW MOTION");
   const panel = el("div", { class: "bd-panel", id: "bd-panel" },
     el("div", { class: "bd-timer" }, el("i", { id: "bd-bar" })),
     el("div", { class: "bd-sent", id: "bd-sent" }),
     el("div", { class: "bd-q", id: "bd-q" }),
     el("div", { class: "bd-opts", id: "bd-opts" }));
-  wrap.append(cv, hud, chips, slowTag, banner, panel);
+  wrap.append(cv, hud, chips, slowTag, banner, shotEl, panel);
   root.append(wrap);
 
   // ── 렌더러 ──
@@ -75,16 +76,13 @@ export function start(root, api) {
   fp.add(myRacket, hand, forearm);
   camera.add(fp);
   fp.scale.setScalar(0.72);
-  const FP_IDLE = { p: V3(0.3, -0.44, -0.8), r: new THREE.Euler(-0.15, 0.25, -0.42) };
-  const FP_SWING = { p: V3(-0.05, -0.3, -0.9), r: new THREE.Euler(-1.25, -0.1, 0.95) };
-  const FP_WHIFF = { p: V3(0.5, -0.8, -0.6), r: new THREE.Euler(0.5, 0.4, -1.2) };
+  const fpCur = FP(0.3, -0.44, -0.8, -0.15, 0.25, -0.42);
 
   // 셔틀콕
   const shuttle = makeShuttle();
   scene.add(shuttle);
   shuttle.visible = false;
   const fx = makeFX(scene);
-
   // 후처리
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
@@ -105,39 +103,55 @@ export function start(root, api) {
   const ro = new ResizeObserver(resize); ro.observe(wrap); resize();
 
   // ── 게임 상태 ──
-  let me = 0, op = 0, score = 0, answered = 0, correct = 0, alive = true, raf = 0;
+  let me = 0, op = 0, score = 0, answered = 0, correct = 0, alive = true, raf = 0, streak = 0, rallies = 0;
   const wrongs = [];
   const t0 = performance.now();
-  const sh = { t: 0, mode: "idle", from: null, to: null, peak: 2, dur: 1 };
-  let slowStart = 0, limit = 8, q = null, phase = "idle";
-  let slowAmt = 0, flash = 0, red = 0, shakeT = 0, timeScale = 1;
-  const swing = { k: 0, pose: FP_SWING };
-  const O = { x: 0, tx: 0, swing: 0, lunge: 0, lungeX: 0, cheer: 0, sad: 0 };
+  const sh = { t: 0, mode: "idle", from: null, to: null, peak: 2, dur: 1, fz: 0.7, landed: true };
+  let slowStart = 0, limit = 8, q = null, phase = "idle", inc = OPP.clear;
+  let slowAmt = 0, flash = 0, red = 0, shakeT = 0, timeScale = 1, fovKick = 0;
+  let myMot = null, ready = 0;
+  const O = { x: 0, tx: 0, z: 11.4, tz: 11.4, mot: null, react: null, cheer: 0, sad: 0, pose: { ...IDLE }, px: 0 };
   let crowdCheer = 0, confetti = false;
   const lookCur = V3(0, 0.85, 9), lookGoal = V3(0, 0.85, 9);
+  const camOff = V3(0, 0, 0), camStep = V3(0, 0, 0);
+  let camJump = 0, camRoll = 0;
+  const timers = new Set();
+  const later = (fn, ms) => { const id = setTimeout(() => { timers.delete(id); if (alive) fn(); }, ms); timers.add(id); };
 
   const traj = (t) => {
     const a = sh.from, b = sh.to;
     return V3(lerp(a.x, b.x, t), lerp(a.y, b.y, t) + sh.peak * 4 * t * (1 - t), lerp(a.z, b.z, t));
   };
+  const shotTag = (text, cls) => { shotEl.textContent = text; shotEl.className = "bd-shot"; void shotEl.offsetWidth; shotEl.className = "bd-shot show " + cls; };
 
+  // ── 상대가 친다 ──
   function rally() {
     if (!alive) return;
     if (me >= WIN || op >= WIN) return end();
     if (di >= deck.length) di = 0;
     q = deck[di++];
     banner.className = "bd-banner";
-    O.tx = (Math.random() - 0.5) * 2.2; O.swing = 1; O.lunge = 0; O.cheer = 0; O.sad = 0;
-    setTimeout(() => {
-      if (!alive) return;
-      sfx.whoosh();
-      sh.from = V3(O.x - 0.35, 2.55, 11.1);
-      sh.to = V3((Math.random() - 0.5) * 1.4 + 0.2, 1.3, 0.2);
-      sh.peak = 0.8 + Math.random() * 0.3;
-      sh.t = 0; sh.dur = 1.15; sh.mode = "fly";
-      shuttle.visible = true; fx.trailReset(sh.from);
-      phase = "incoming";
-    }, 260);
+    const type = rallies++ === 0 ? "serve" : pickW([["clear", 4], ["smash", 3], ["drop", 3], ["serve", 1]]);
+    inc = OPP[type];
+    O.react = null; O.tz = 11.4; O.tx = (Math.random() - 0.5) * 2.2; O.cheer = 0; O.sad = 0;
+    camStep.set(0, 0, 0); ready = 0;
+    shuttle.visible = false; sh.mode = "idle"; fx.trailReset();
+    later(() => { O.mot = { keys: inc.keys, dur: inc.dur, hit: inc.hit, u: 0, fired: false }; }, 420);
+  }
+
+  function launchIncoming() {
+    const tip = opp.tip.getWorldPosition(V3());
+    sfx.hit(); sfx.whoosh();
+    fx.burst(tip, 10, ["#ffffff", "#ffe6a0"], 1.6);
+    const S = inc.sh;
+    const tx = (Math.random() - 0.5) * 1.4 + 0.2;
+    sh.from = tip; sh.to = V3(S.z > 2 ? tx * 0.6 : tx, S.y, S.z);
+    sh.peak = S.peak; sh.t = 0; sh.dur = S.dur; sh.fz = S.fz; sh.mode = "fly"; sh.landed = false;
+    shuttle.visible = true; fx.trailReset(sh.from);
+    const meet = traj(S.fz + 0.08);
+    camStep.set(clamp(meet.x - CAM_BASE.x, -0.7, 0.7) * 0.55, inc.cam.dy, inc.cam.dz);
+    phase = "incoming";
+    if (inc.tag) shotTag(inc.tag, "opp");
   }
 
   function slowmo() {
@@ -152,6 +166,11 @@ export function start(root, api) {
     panel.classList.add("show"); slowTag.classList.add("show");
   }
 
+  // ── 내가 친다 ──
+  function startMy(def) {
+    myMot = { def, u: 0, fired: false, keys: [[0, clonePose(fpCur)], ...def.keys.slice(1)] };
+  }
+
   function answer(i, btn) {
     if (phase !== "ask") return;
     phase = "resolve"; answered++;
@@ -160,45 +179,60 @@ export function start(root, api) {
     const btns = [...$("#bd-opts").children];
     btns.forEach((b) => (b.disabled = true));
     const okBtn = btns.find((b) => b.textContent === q.w.m[q.mi]);
-    const here = traj(sh.t);
     if (i === q.mi) {
-      correct++;
+      correct++; streak++;
       const gain = RULE.correct + Math.ceil(left) * RULE.perSec;
       score += gain; $("#bd-score").textContent = score;
       btn.classList.add("ok");
       const r = btn.getBoundingClientRect(); pop("+" + gain, r.left + r.width / 2, r.top, "good");
-      setTimeout(() => panel.classList.remove("show"), 380);
-      // 스매시
-      setTimeout(() => {
-        if (!alive) return;
-        swing.k = 1; swing.pose = FP_SWING;
-        sfx.smash(); buzz(35); flash = 1; shakeT = 0.6;
-        fx.burst(here, 46, ["#fff6c8", "#ffc93c", "#ffffff"], 5);
-        const side = Math.random() < 0.5 ? -1 : 1;
-        sh.from = here; sh.to = V3(side * 2.4, 0.03, 10.2); sh.peak = 0.25; sh.t = 0; sh.dur = 0.42; sh.mode = "back";
-        O.lunge = 0.0001; O.lungeX = side * 2.0;
-      }, 120);
-      setTimeout(() => point(true), 900);
+      later(() => panel.classList.remove("show"), 380);
+      const kind = streak >= 3 && inc.prep === "high" && Math.random() < 0.7 ? "jump" : pickW(inc.replies);
+      startMy(MY[kind]);
     } else {
+      streak = 0;
       if (btn) btn.classList.add("no");
       okBtn?.classList.add("ok");
       wrongs.push({ head: q.w.w, q: q.s, a: q.w.m[q.mi], mine: btn ? q.w.m[i] : "시간 초과", e: `${q.w.w}: ${q.w.m.join(" / ")}` });
       sfx.whoosh(); buzz([50, 30, 80]);
-      sh.from = here; sh.to = V3(here.x + 0.55, 0.03, -1.4); sh.peak = 0.15; sh.t = 0; sh.dur = 0.5; sh.mode = "miss";
-      setTimeout(() => { swing.k = 1; swing.pose = FP_WHIFF; }, 260);
-      setTimeout(() => { shakeT = 1; red = 1; sfx.thud(); fx.burst(V3(here.x + 0.55, 0.05, -1.2), 20, ["#c9a27a", "#8a6a4a"], 1.5); }, 480);
-      setTimeout(() => { panel.classList.remove("show"); point(false); }, 1600);
+      const here = shuttle.position.clone();
+      sh.from = here; sh.t = 0; sh.dur = 0.5; sh.mode = "miss"; sh.landed = false;
+      if (inc === OPP.drop) { sh.to = V3(here.x + 0.25, 0.03, Math.max(here.z - 1.2, camera.position.z + 1.2)); sh.peak = 0.05; }
+      else { sh.to = V3(here.x + 0.55, 0.03, -1.4); sh.peak = 0.15; }
+      later(() => { startMy(MY.whiff); camStep.y -= 0.18; camStep.z += inc === OPP.drop ? 0.4 : -0.2; camRoll = 0.07; }, 140);
+      later(() => { panel.classList.remove("show"); point(false); }, 1600);
     }
+  }
+
+  function impact(def) {
+    const here = shuttle.position.clone();
+    const pw = def.power;
+    (pw >= 1 ? sfx.smash : sfx.hit)(); if (pw >= 1.5) later(sfx.smash, 40);
+    buzz(pw >= 1 ? 40 : 18);
+    flash = 0.35 + pw * 0.45; shakeT = 0.2 + pw * 0.45; fovKick = pw * 5;
+    fx.burst(here, Math.round(14 + pw * 34), pw >= 1 ? ["#fff6c8", "#ffc93c", "#ffffff"] : ["#ffffff", "#cfe7ff"], 2 + pw * 3);
+    const o = def.out, side = Math.random() < 0.5 ? -1 : 1;
+    sh.from = here; sh.to = V3(side * o.dx, 0.03, o.z); sh.peak = o.peak; sh.t = 0; sh.dur = o.dur; sh.mode = "back"; sh.landed = false;
+    shotTag(def.label, def.cls);
+    crowdCheer = Math.max(crowdCheer, 0.6 + pw * 0.4);
+    // 상대 반응
+    O.mot = null;
+    const R = REACT[def.react];
+    O.react = { keys: R.keys, dur: R.dur * (def.react === "back" ? o.dur / 1.45 : 1), u: 0, dir: side };
+    if (def.react === "dive") O.tx = clamp(side * o.dx * 0.85, -2.6, 2.6);
+    else if (def.react === "back") { O.tx = side * o.dx * 0.6; O.tz = 13.1; }
+    else if (def.react === "fwd") { O.tx = side * o.dx * 0.8; O.tz = 8.9; }
+    later(() => point(true), o.dur * 1000 + 380);
   }
 
   function point(mine) {
     if (!alive) return;
     if (mine) { me++; $("#bd-me").textContent = me; showBanner("POINT!", "good"); sfx.good(); crowdCheer = 1.6; O.sad = 1; }
-    else { op++; $("#bd-op").textContent = op; showBanner("상대 득점", "bad"); sfx.bad(); O.cheer = 1; }
+    else { op++; $("#bd-op").textContent = op; showBanner("상대 득점", "bad"); sfx.bad(); O.cheer = 1; O.react = null; }
     const node = $(mine ? "#bd-me" : "#bd-op"); node.classList.remove("bump"); void node.offsetWidth; node.classList.add("bump");
-    setTimeout(() => { if (sh.mode !== "fly") { shuttle.visible = false; sh.mode = "idle"; fx.trailReset(); } }, 700);
-    if (me >= WIN || op >= WIN) setTimeout(end, 900);
-    else setTimeout(rally, 1300);
+    camStep.set(0, 0, 0);
+    later(() => { if (sh.mode !== "fly") { shuttle.visible = false; sh.mode = "idle"; fx.trailReset(); } }, 700);
+    if (me >= WIN || op >= WIN) later(end, 900);
+    else later(rally, 1300);
   }
   function showBanner(t, cls) { banner.textContent = t; banner.className = "bd-banner show " + cls; }
 
@@ -225,12 +259,20 @@ export function start(root, api) {
     if (phase === "ask") {
       const k = clamp(1 - (now - slowStart) / 1000 / limit, 0, 1);
       const bar = $("#bd-bar"); bar.style.transform = `scaleX(${k})`; bar.className = k < 0.3 ? "low" : k < 0.6 ? "mid" : "";
-      sh.t = Math.min(0.7, sh.t + rdt * 0.009);
+      sh.t = Math.min(sh.fz + 0.08, sh.t + rdt * 0.009);
       if (k <= 0) answer(-1, null);
     }
     // 셔틀콕 진행
-    if (sh.mode === "fly") { sh.t += rdt / sh.dur; if (sh.t >= 0.6) { sh.t = 0.6; slowmo(); } }
-    else if (sh.mode === "back" || sh.mode === "miss") sh.t = Math.min(1, sh.t + rdt / sh.dur);
+    if (sh.mode === "fly") { sh.t += dt / sh.dur; if (sh.t >= sh.fz) { sh.t = sh.fz; slowmo(); } }
+    else if (sh.mode === "slow" && phase === "resolve") sh.t = Math.min(sh.fz + 0.12, sh.t + rdt * 0.06);
+    else if (sh.mode === "back" || sh.mode === "miss") {
+      sh.t = Math.min(1, sh.t + rdt / sh.dur);
+      if (sh.t >= 1 && !sh.landed) {
+        sh.landed = true;
+        sfx.thud(); fx.burst(sh.to, 18, ["#c9a27a", "#8a6a4a", "#ffffff"], 1.4);
+        if (sh.mode === "miss") { shakeT = 0.8; red = 1; }
+      }
+    }
     if (sh.mode !== "idle") {
       const p = traj(clamp(sh.t, 0, 1)), p2 = traj(clamp(sh.t + 0.01, 0, 1.01));
       shuttle.position.copy(p);
@@ -244,34 +286,71 @@ export function start(root, api) {
     // 슬로우모션·화면효과
     slowAmt = lerp(slowAmt, phase === "ask" ? 1 : 0, rdt * 5);
     flash = Math.max(0, flash - rdt * 3); red = Math.max(0, red - rdt * 1.5); shakeT = Math.max(0, shakeT - rdt * 2.2);
+    fovKick = Math.max(0, fovKick - rdt * 14);
     grade.uniforms.uSlow.value = slowAmt; grade.uniforms.uFlash.value = flash; grade.uniforms.uRed.value = red; grade.uniforms.uTime.value = now / 1000;
     bloom.strength = 0.5 + slowAmt * 0.25 + flash * 0.8;
 
-    // 카메라: 슬로우모션 때 셔틀콕을 화면 위쪽에 두고 줌
-    camera.fov = lerp(52, 42, slowAmt); camera.updateProjectionMatrix();
-    if (phase === "ask" || phase === "incoming") {
+    // 내 스트로크 (백스윙 → 임팩트 → 팔로스루)
+    ready = lerp(ready, phase === "incoming" || phase === "ask" ? 1 : 0, rdt * (phase === "ask" ? 2.5 : 4));
+    let jumpNow = 0;
+    if (myMot) {
+      const d = myMot.def;
+      myMot.u += rdt / d.dur;
+      const u = Math.min(1, myMot.u);
+      copyPose(fpCur, sampleFP(myMot.keys, u));
+      if (d.jump) jumpNow = Math.sin(clamp(u / 0.75, 0, 1) * Math.PI) * d.jump;
+      if (!myMot.fired && u >= d.hit) { myMot.fired = true; impact(d); }
+      if (d.roll) camRoll = lerp(camRoll, Math.sin(u * Math.PI) * d.roll, rdt * 10);
+      if (myMot.u >= 1) myMot = null;
+    } else {
+      const tgt = lerpPose(FP_IDLE, FP_PREP[inc.prep], ease.inOut(clamp(ready, 0, 1)));
+      tgt.r.z += Math.sin(T * 2) * 0.03 * (1 - ready); tgt.p.y += Math.sin(now / 420) * 0.006;
+      copyPose(fpCur, lerpPose(fpCur, tgt, Math.min(1, rdt * 9)));
+    }
+    fp.position.copy(fpCur.p); fp.rotation.set(fpCur.r.x, fpCur.r.y, fpCur.r.z);
+    camRoll = lerp(camRoll, 0, rdt * 2.5);
+
+    // 카메라: 발놀림 + 슬로우모션 줌
+    const prevOff = camOff.clone();
+    camOff.lerp(camStep, Math.min(1, rdt * (phase === "incoming" ? 2.6 : 3.5)));
+    const moveSp = prevOff.distanceTo(camOff) / Math.max(rdt, 1e-4);
+    camJump = lerp(camJump, jumpNow, Math.min(1, rdt * 18));
+    camera.fov = lerp(52, 42, slowAmt) + fovKick; camera.updateProjectionMatrix();
+    camera.position.set(
+      CAM_BASE.x + camOff.x + Math.sin(now / 1700) * 0.03,
+      CAM_BASE.y + camOff.y + camJump + Math.sin(now / 900) * 0.015 + Math.abs(Math.sin(now / 95)) * Math.min(0.05, moveSp * 0.03),
+      CAM_BASE.z + camOff.z + slowAmt * 0.25);
+    if (phase === "ask" || phase === "incoming" || (phase === "resolve" && myMot && !myMot.fired)) {
       const sp = shuttle.position, d = sp.distanceTo(camera.position);
+      const k = phase === "incoming" ? 0.55 : Math.max(slowAmt, 0.5);
       const off = d * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.42;
-      lookGoal.set(lerp(0, sp.x * 0.6, slowAmt), lerp(0.85, Math.min(sp.y - off, 2.4), slowAmt), lerp(9, sp.z, slowAmt));
+      lookGoal.set(lerp(0, sp.x * 0.6, k), lerp(0.85, Math.min(sp.y - off * k, 2.4), k), lerp(9, sp.z, k * 0.8));
+    } else if (sh.mode === "back" && !sh.landed) {
+      const sp = shuttle.position; lookGoal.set(sp.x * 0.5, Math.min(0.9 + sp.y * 0.25, 2.2), Math.max(sp.z, 7));
     } else lookGoal.set(0, 0.85, 9);
     lookCur.lerp(lookGoal, Math.min(1, rdt * 6));
-    camera.position.set(CAM_BASE.x + Math.sin(now / 1700) * 0.03, CAM_BASE.y + Math.sin(now / 900) * 0.015, CAM_BASE.z + slowAmt * 0.25);
     if (shakeT) camera.position.add(V3((Math.random() - 0.5) * 0.08 * shakeT, (Math.random() - 0.5) * 0.06 * shakeT, 0));
     camera.lookAt(lookCur);
-
-    // 내 라켓
-    swing.k = Math.max(0, swing.k - rdt * 2.4);
-    const sk = swing.k > 0 ? Math.sin((1 - swing.k) * Math.PI) : 0;
-    const raise = slowAmt * 0.06;
-    fp.position.set(lerp(FP_IDLE.p.x, swing.pose.p.x, sk), lerp(FP_IDLE.p.y + raise, swing.pose.p.y, sk), lerp(FP_IDLE.p.z, swing.pose.p.z, sk));
-    fp.rotation.set(lerp(FP_IDLE.r.x - raise, swing.pose.r.x, sk), lerp(FP_IDLE.r.y, swing.pose.r.y, sk), lerp(FP_IDLE.r.z + Math.sin(T * 2) * 0.03, swing.pose.r.z, sk));
+    if (camRoll) camera.rotateZ(camRoll);
 
     // 상대 선수
-    O.swing = Math.max(0, O.swing - dt * 2.6);
-    if (O.lunge) O.lunge = Math.min(1, O.lunge + rdt * 2.6);
-    O.x = lerp(O.x, O.lunge ? O.lungeX : O.tx, rdt * (O.lunge ? 5 : 1.6) * Math.max(timeScale, 0.15));
+    let pose = IDLE;
+    if (O.mot) {
+      const m = O.mot; m.u += dt / m.dur;
+      pose = samplePose(m.keys, Math.min(1, m.u));
+      if (m.u >= 1) O.mot = null;
+    } else if (O.react) {
+      const r = O.react; r.u = Math.min(1, r.u + dt / r.dur);
+      pose = { ...samplePose(r.keys, r.u) }; pose.roll *= r.dir; pose.rz = 0.3 + (pose.rz - 0.3) * r.dir;
+    }
+    for (const key in O.pose) O.pose[key] = lerp(O.pose[key], pose[key], Math.min(1, rdt * 16));
+    const reactSp = O.react ? 6 : 2.2;
+    O.x = lerp(O.x, O.tx, Math.min(1, rdt * reactSp * Math.max(timeScale, 0.12)));
+    O.z = lerp(O.z, O.tz, Math.min(1, rdt * (O.react ? 3.2 : 2) * Math.max(timeScale, 0.12)));
+    const oSp = Math.abs(O.x - O.px) / Math.max(rdt, 1e-4); O.px = O.x;
     O.cheer = Math.max(0, O.cheer - rdt * 0.6); O.sad = Math.max(0, O.sad - rdt * 0.6);
-    animPlayer(opp, T, { x: O.x, swing: O.swing, lunge: O.lunge ? ease.out(O.lunge) : 0, lungeDir: Math.sign(O.lungeX), cheer: O.cheer, sad: O.sad });
+    animPlayer(opp, T, { x: O.x, z: O.z, pose: O.pose, step: Math.min(1, oSp * 0.5), cheer: O.cheer, sad: O.sad });
+    if (O.mot && !O.mot.fired && O.mot.u >= O.mot.hit) { O.mot.fired = true; opp.root.updateMatrixWorld(true); launchIncoming(); }
 
     // 관중·환경
     crowdCheer = Math.max(0, crowdCheer - rdt * 0.5);
@@ -283,13 +362,92 @@ export function start(root, api) {
   }
 
   raf = requestAnimationFrame(frame);
-  setTimeout(rally, 900);
+  later(rally, 900);
   return () => {
-    alive = false; cancelAnimationFrame(raf); ro.disconnect();
+    alive = false; cancelAnimationFrame(raf); ro.disconnect(); timers.forEach(clearTimeout);
     scene.traverse((o) => { o.geometry?.dispose?.(); const m = o.material; (Array.isArray(m) ? m : m ? [m] : []).forEach((x) => { x.map?.dispose?.(); x.dispose?.(); }); });
     composer.dispose?.(); pmrem.dispose(); renderer.dispose();
   };
 }
+
+// ────────────────────────── 모션 데이터 ──────────────────────────
+const smooth = (t) => t * t * (3 - 2 * t);
+const pickW = (list) => { let s = list.reduce((a, b) => a + b[1], 0) * Math.random(); for (const [k, w] of list) { if ((s -= w) <= 0) return k; } return list[0][0]; };
+
+// 상대 선수 자세: 오른팔 어깨(rx,ry,rz)·팔꿈치(re), 왼팔(lx,lz), 몸통 비틀기(tw)·숙임(lean)·옆기울기(roll), 높이(y), 다리 벌림(lg)
+const IDLE = { rx: -2.2, ry: 0, rz: 0.3, re: -0.6, lx: -0.6, lz: -0.35, tw: 0, lean: 0, roll: 0, y: 0, lg: 0 };
+const K = (u, p = {}) => [u, { ...IDLE, ...p }];
+function samplePose(keys, u) {
+  let i = 0; while (i < keys.length - 2 && u > keys[i + 1][0]) i++;
+  const [u0, a] = keys[i], [u1, b] = keys[i + 1];
+  const t = smooth(clamp((u - u0) / Math.max(1e-6, u1 - u0), 0, 1)), o = {};
+  for (const k in a) o[k] = lerp(a[k], b[k], t);
+  return o;
+}
+// 오버헤드 스트로크: 준비 → 백스윙(라켓을 등 뒤로) → 임팩트 → 팔로스루 → 복귀
+const overhead = (w = {}, c = {}, f = {}) => [
+  K(0),
+  K(0.32, { rx: -3.35, rz: 0.55, re: -2.0, lx: -2.7, lz: -0.15, tw: 0.75, lean: -0.18, y: -0.1, lg: 0.45, ...w }),
+  K(0.5, { rx: -2.85, rz: 0.1, re: -0.05, lx: -0.6, tw: -0.15, lean: 0.05, ...c }),
+  K(0.72, { rx: -0.5, rz: -0.55, re: -0.35, lx: -0.4, lz: -0.5, tw: -0.65, lean: 0.32, y: -0.08, lg: -0.3, ...f }),
+  K(1),
+];
+const OPP = {
+  clear: { tag: "상대 · 하이 클리어", keys: overhead({}, { lean: -0.1, rx: -3.0 }, { rx: -1.0, lean: 0.15 }), dur: 0.95, hit: 0.5, sh: { y: 1.3, z: 0.1, peak: 2.6, dur: 1.55, fz: 0.78 }, prep: "high", cam: { dy: 0, dz: -0.3 }, replies: [["smash", 5], ["clear", 2], ["drop", 3]] },
+  smash: { tag: "상대 · 점프 스매시!", keys: [K(0), K(0.3, { rx: -3.35, rz: 0.55, re: -2.0, lx: -2.7, tw: 0.75, lean: -0.2, y: -0.22, lg: 0.6 }), K(0.42, { rx: -3.4, re: -1.6, lx: -2.4, tw: 0.5, lean: -0.25, y: 0.38, lg: -0.5 }), K(0.5, { rx: -2.75, rz: 0.05, re: 0, lx: -0.5, tw: -0.2, lean: 0.15, y: 0.48, lg: -0.5 }), K(0.72, { rx: -0.2, rz: -0.6, re: -0.3, lx: -0.3, lz: -0.6, tw: -0.7, lean: 0.55, y: -0.12, lg: 0.5 }), K(1)], dur: 1.05, hit: 0.5, sh: { y: 1.05, z: 0.5, peak: 0.05, dur: 0.72, fz: 0.62 }, prep: "flat", cam: { dy: -0.18, dz: 0 }, replies: [["drive", 6], ["drop", 4]] },
+  drop: { tag: "상대 · 드롭샷", keys: overhead({}, { re: -0.3 }, { rx: -1.7, rz: -0.2, tw: -0.3, lean: 0.15 }), dur: 1.1, hit: 0.5, sh: { y: 0.1, z: 4.5, peak: 0.9, dur: 1.3, fz: 0.78 }, prep: "net", cam: { dy: -0.22, dz: 3.1 }, replies: [["kill", 6], ["lift", 4]] },
+  serve: { tag: "", keys: [K(0, { rx: -0.5, re: -0.2, lx: -1.3, lz: 0.3, tw: 0.2 }), K(0.38, { rx: 0.9, re: -0.3, lx: -1.2, lz: 0.3, tw: 0.45, lean: 0.1, lg: 0.3 }), K(0.55, { rx: -0.9, re: -0.4, lx: -0.4, tw: -0.1, lean: 0.05, lg: 0.3 }), K(0.78, { rx: -2.6, re: -1.0, lx: -0.3, tw: -0.35 }), K(1)], dur: 1.25, hit: 0.55, sh: { y: 1.3, z: 0.1, peak: 2.9, dur: 1.6, fz: 0.78 }, prep: "high", cam: { dy: 0, dz: -0.25 }, replies: [["smash", 5], ["clear", 2], ["drop", 3]] },
+};
+// 내 샷에 대한 상대 반응 (끝 자세 유지)
+const REACT = {
+  dive: { dur: 0.75, keys: [K(0), K(0.5, { roll: 0.5, y: -0.32, rx: -1.5, rz: -0.7, re: -0.1, lx: -0.4, lz: -1.0, lg: 0.7, lean: 0.2 }), K(1, { roll: 0.62, y: -0.45, rx: -1.4, rz: -0.95, re: 0, lx: -0.3, lz: -1.1, lg: 0.85, lean: 0.25 })] },
+  back: { dur: 1.2, keys: [K(0), K(0.45, { lean: -0.25, rx: -2.9, re: -0.6, lx: -2.2 }), K(0.72, { y: 0.45, lean: -0.32, rx: -3.1, re: -0.1, lx: -2.6, lg: -0.45 }), K(1, { y: 0, lean: 0.12, rx: -1.2, re: -0.3, lx: -0.6 })] },
+  fwd: { dur: 0.8, keys: [K(0), K(0.6, { lean: 0.7, y: -0.42, rx: -1.2, re: -0.15, lg: 1.0, lx: 0.3, lz: -0.8 }), K(1, { lean: 0.8, y: -0.5, rx: -1.1, re: -0.1, lg: 1.1, lx: 0.4, lz: -0.9 })] },
+  flinch: { dur: 0.45, keys: [K(0), K(0.4, { lean: -0.3, rx: -1.5, re: -1.9, lx: -1.9, lz: 0.2, y: -0.12, tw: 0.3 }), K(1, { lean: -0.2, rx: -1.3, re: -1.7, lx: -1.7, y: -0.08, tw: 0.2 })] },
+};
+
+// 1인칭 라켓 자세 (카메라 기준 위치 p · 회전 r)
+const FP = (px, py, pz, rx, ry, rz) => ({ p: new THREE.Vector3(px, py, pz), r: new THREE.Vector3(rx, ry, rz) });
+const clonePose = (a) => ({ p: a.p.clone(), r: a.r.clone() });
+const copyPose = (a, b) => { a.p.copy(b.p); a.r.copy(b.r); return a; };
+const lerpPose = (a, b, t) => ({ p: a.p.clone().lerp(b.p, t), r: a.r.clone().lerp(b.r, t) });
+function sampleFP(keys, u) {
+  let i = 0; while (i < keys.length - 2 && u > keys[i + 1][0]) i++;
+  const [u0, a] = keys[i], [u1, b] = keys[i + 1];
+  return lerpPose(a, b, smooth(clamp((u - u0) / Math.max(1e-6, u1 - u0), 0, 1)));
+}
+const FP_IDLE = FP(0.3, -0.44, -0.8, -0.15, 0.25, -0.42);
+const FP_PREP = {
+  high: FP(0.42, -0.1, -0.58, 0.75, 0.2, -0.6),   // 머리 뒤로 라켓을 젖힌 오버헤드 준비
+  flat: FP(0.5, -0.32, -0.62, -0.2, 0.55, -1.15), // 옆으로 눕힌 드라이브 준비
+  net: FP(0.3, -0.22, -0.75, 0.2, 0.15, -0.35),   // 네트 앞 높이 든 자세
+};
+const FP_WHIFF = FP(0.5, -0.8, -0.6, 0.5, 0.4, -1.2);
+const MY = {
+  smash: { label: "SMASH!", cls: "k-smash", power: 1.1, dur: 0.62, hit: 0.42, roll: -0.06, jump: 0.12, react: "dive",
+    keys: [[0], [0.25, FP(0.46, 0.02, -0.46, 1.25, 0.3, -0.7)], [0.42, FP(0.14, 0.12, -0.92, -0.5, 0, 0.1)], [0.66, FP(-0.36, -0.72, -0.66, -1.9, -0.3, 1.3)], [1, FP_IDLE]],
+    out: { dx: 2.3, z: 9.8, peak: 0.1, dur: 0.38 } },
+  jump: { label: "JUMP SMASH!!", cls: "k-jump", power: 1.7, dur: 0.85, hit: 0.5, roll: -0.1, jump: 0.42, react: "dive",
+    keys: [[0], [0.3, FP(0.48, 0.08, -0.42, 1.45, 0.32, -0.75)], [0.5, FP(0.12, 0.16, -0.95, -0.6, 0, 0.15)], [0.72, FP(-0.4, -0.78, -0.62, -2.0, -0.35, 1.4)], [1, FP_IDLE]],
+    out: { dx: 2.5, z: 9.4, peak: 0.05, dur: 0.3 } },
+  clear: { label: "CLEAR!", cls: "k-clear", power: 0.55, dur: 0.7, hit: 0.42, roll: -0.03, react: "back",
+    keys: [[0], [0.25, FP(0.44, 0, -0.5, 1.1, 0.25, -0.65)], [0.42, FP(0.2, 0.22, -0.85, -0.2, 0, -0.1)], [0.7, FP(-0.12, -0.3, -0.85, -1.1, -0.2, 0.8)], [1, FP_IDLE]],
+    out: { dx: 1.8, z: 13.6, peak: 3.6, dur: 1.45 } },
+  drop: { label: "DROP SHOT!", cls: "k-drop", power: 0.3, dur: 0.78, hit: 0.5, react: "fwd",
+    keys: [[0], [0.3, FP(0.44, 0, -0.5, 1.0, 0.25, -0.65)], [0.5, FP(0.2, 0.12, -0.88, -0.35, 0, 0)], [0.7, FP(0.06, -0.2, -0.95, -0.8, -0.1, 0.4)], [1, FP_IDLE]],
+    out: { dx: 1.5, z: 7.6, peak: 0.5, dur: 0.95 } },
+  drive: { label: "DRIVE!", cls: "k-drive", power: 0.9, dur: 0.5, hit: 0.4, roll: 0.05, react: "dive",
+    keys: [[0], [0.2, FP(0.6, -0.3, -0.5, -0.2, 0.9, -1.2)], [0.4, FP(0.12, -0.26, -0.95, -0.3, -0.15, -1.35)], [0.65, FP(-0.35, -0.3, -0.72, -0.3, -0.75, -1.35)], [1, FP_IDLE]],
+    out: { dx: 2.6, z: 11.5, peak: 0.15, dur: 0.48 } },
+  kill: { label: "NET KILL!", cls: "k-smash", power: 1.2, dur: 0.55, hit: 0.42, roll: -0.04, react: "flinch",
+    keys: [[0], [0.25, FP(0.32, -0.05, -0.7, 0.6, 0.15, -0.35)], [0.42, FP(0.1, -0.25, -1.0, -0.9, 0, 0.15)], [0.65, FP(0.02, -0.45, -0.9, -1.25, 0, 0.3)], [1, FP_IDLE]],
+    out: { dx: 1.2, z: 8.4, peak: 0, dur: 0.28 } },
+  lift: { label: "LIFT!", cls: "k-clear", power: 0.4, dur: 0.72, hit: 0.45, react: "back",
+    keys: [[0], [0.25, FP(0.35, -0.72, -0.6, -1.0, 0.3, -0.2)], [0.45, FP(0.15, -0.38, -0.95, 0.4, 0, 0)], [0.72, FP(0.05, 0.1, -0.85, 0.9, -0.1, 0.2)], [1, FP_IDLE]],
+    out: { dx: 1.6, z: 13.6, peak: 4.2, dur: 1.6 } },
+  whiff: { dur: 0.95, hit: 9, roll: 0.06,
+    keys: [[0], [0.3, FP(0.45, -0.05, -0.55, 0.9, 0.2, -0.6)], [0.6, FP_WHIFF], [1, FP_IDLE]] },
+};
 
 // ────────────────────────── 월드 ──────────────────────────
 function canvasTex(w, h, draw, srgb = true) {
@@ -478,24 +636,24 @@ function makePlayer(jersey, pants) {
     body.add(sh); return { sh, el: el2 };
   };
   const R = arm(-1), L = arm(1);
-  const racket = makeRacket("#e8404f"); racket.position.y = -0.27; racket.rotation.x = 0.2; R.el.add(racket);
-  return { root, body, legs, R, L, head };
+  const racket = makeRacket("#e8404f"); racket.position.y = -0.24; racket.rotation.x = Math.PI - 0.25; R.el.add(racket);
+  const tip = new THREE.Object3D(); tip.position.y = 0.6; racket.add(tip);
+  return { root, body, legs, R, L, head, tip };
 }
 
 function animPlayer(P, T, s) {
-  P.root.position.x = s.x;
-  const bob = Math.abs(Math.sin(T * 5)) * 0.03;
-  P.body.position.y = bob - s.lunge * 0.3 + (s.cheer > 0 ? Math.abs(Math.sin(T * 10)) * 0.18 * Math.min(1, s.cheer) : 0);
-  P.body.rotation.z = -s.lunge * 0.5 * (s.lungeDir || 1);
-  P.body.rotation.x = s.sad > 0 ? 0.3 * Math.min(1, s.sad) : 0;
-  P.legs[0].rotation.x = Math.sin(T * 5) * 0.12 + s.lunge * 0.6; P.legs[1].rotation.x = -Math.sin(T * 5) * 0.12 - s.lunge * 0.4;
-  // 라켓 팔: 대기(위로 든 자세) → 스윙
-  const sw = s.swing > 0 ? Math.sin((1 - s.swing) * Math.PI) : 0;
-  if (s.cheer > 0) { P.R.sh.rotation.set(0, 0, 2.8); P.L.sh.rotation.set(0, 0, -2.8); P.R.el.rotation.x = 0; }
+  const q = s.pose;
+  P.root.position.x = s.x; P.root.position.z = s.z;
+  const bob = Math.abs(Math.sin(T * 5)) * 0.025;
+  const hop = s.cheer > 0 ? Math.abs(Math.sin(T * 10)) * 0.18 * Math.min(1, s.cheer) : 0;
+  P.body.position.y = q.y + bob + hop;
+  P.body.rotation.set(q.lean + (s.sad > 0 ? 0.3 * Math.min(1, s.sad) : 0), q.tw, q.roll);
+  const stride = Math.sin(T * 16) * s.step * 0.55, idle = Math.sin(T * 5) * 0.08;
+  P.legs[0].rotation.x = q.lg + idle + stride; P.legs[1].rotation.x = -q.lg * 0.7 - idle - stride;
+  if (s.cheer > 0) { P.R.sh.rotation.set(0, 0, 2.8); P.L.sh.rotation.set(0, 0, -2.8); P.R.el.rotation.x = 0; P.L.el.rotation.x = 0; }
   else {
-    P.R.sh.rotation.set(-2.2 + sw * 2.4 - s.lunge * 0.4, 0, 0.3 + s.lunge * 0.9);
-    P.R.el.rotation.x = -0.6 + sw * 0.5;
-    P.L.sh.rotation.set(-0.6, 0, -0.35); P.L.el.rotation.x = -0.6;
+    P.R.sh.rotation.set(q.rx, q.ry, q.rz); P.R.el.rotation.x = q.re;
+    P.L.sh.rotation.set(q.lx, 0, q.lz); P.L.el.rotation.x = -0.6;
   }
 }
 
@@ -608,4 +766,4 @@ const GradeShader = {
     }`,
 };
 
-export { makeShuttle, makeRacket };
+export { makeShuttle, makeRacket, makePlayer, animPlayer, samplePose, OPP, REACT, IDLE };
