@@ -1,0 +1,51 @@
+# 보카 리그 · VOCA LEAGUE
+
+같은 반 친구들과 겨루는 고교 영어 3종 리그. 휴대폰 세로 화면용 웹 게임입니다.
+
+| 단계 | 게임 | 주제 | 문제 은행 |
+|---|---|---|---|
+| 🟢 초급 | 시간을 맞추는 시계공 | 시제·동사 형태 어법 (7개 포인트) | 70문항 + 보스 6 |
+| 🟡 중급 | 다의어 배드민턴 | 수능 고난도 다의어 | 24단어 × 뜻 3 × 문장 4 = 288문장 |
+| 🔴 고급 | 위조 단어 감별소 | 문맥상 적절하지 않은 낱말 | 자체 제작 모의고사형 지문 14개 (후보 70개) |
+
+**점수:** 정답 +100 · 남은 1초당 +10 · 단계 클리어 +500 · 등급 S/A/B/C(정답률)
+
+## 1. GitHub Pages로 공개하기
+
+1. 저장소가 **Public**인지 확인 (Settings → General → 맨 아래 Danger Zone → Change visibility)
+2. **Settings → Pages**
+3. Source: **Deploy from a branch**, Branch: **main** / **/(root)** → Save
+4. 1~2분 뒤 `https://borigang.github.io/clanqueenintokorea/` 에서 접속
+
+Firebase 설정 전에도 바로 플레이할 수 있어요 (랭킹은 각 기기에만 저장되는 **로컬 모드**).
+
+## 2. 반 실시간 랭킹 켜기 (Firebase, 무료)
+
+1. <https://console.firebase.google.com> → **프로젝트 추가** (이름 예: voca-league, 애널리틱스 꺼도 됨)
+2. 왼쪽 **빌드 → Authentication → 시작하기 → 로그인 방법 → 익명** 사용 설정
+3. **빌드 → Firestore Database → 데이터베이스 만들기** → 위치 `asia-northeast3 (서울)` → 프로덕션 모드
+4. Firestore **규칙** 탭에 이 저장소의 `firestore.rules` 내용을 붙여 넣고 **게시**
+5. 프로젝트 설정(⚙️) → **내 앱 → 웹(</>)** 앱 등록 → 나오는 `firebaseConfig`를 `js/firebase-config.js`에 붙여 넣기
+6. Authentication → 설정 → **승인된 도메인**에 `borigang.github.io` 추가
+
+## 3. 수업/발표에서 쓰는 법
+
+1. 첫 화면 아래 **선생님 메뉴 · 반 만들기** → 반 이름 입력
+2. **학생용 링크(QR)** 를 화면에 띄우기 → 학생은 닉네임만 입력하고 플레이
+3. **관리 링크**(`#manage=…`)는 선생님만 보관 — 기록 삭제·전체 초기화 가능
+4. 🏆 반 랭킹: 단계별 1등, TOP 10, 내 순위 (각자 최고 기록만 반영, 실시간)
+
+## 파일 구조
+
+```
+index.html            진입점
+css/style.css         디자인
+js/app.js             홈·결과·랭킹·선생님 메뉴
+js/net.js             Firebase / 로컬 저장소
+js/firebase-config.js Firebase 설정 (비우면 로컬 모드)
+js/games/*.js         세 게임
+js/data/*.js          문제 은행 (수정·추가 가능)
+firestore.rules       Firestore 보안 규칙
+```
+
+문제를 추가하려면 `js/data/` 파일에 같은 형식으로 한 줄씩 넣으면 됩니다.

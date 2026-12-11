@@ -1,0 +1,69 @@
+rules_version = '2';
+// 보카 리그 Firestore 보안 규칙
+// - 누구나(익명 로그인) 반 랭킹을 읽고, 자기 기록만 쓸 수 있음
+// - 관리 링크(#manage=키)를 가진 선생님만 기록 삭제·초기화 가능
+// - 관리 키는 secret 문서에만 있고, 아무도 읽을 수 없음
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function roomPath(r) { return /databases/$(db)/documents/rooms/$(r); }
+    function secretPath(r) { return /databases/$(db)/documents/rooms/$(r)/secret/key; }
+    function isAdmin(r) {
+      return request.auth != null
+        && exists(/databases/$(db)/documents/rooms/$(r)/admins/$(request.auth.uid));
+    }
+
+    match /rooms/{r} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['name', 'owner', 'createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 30
+        && request.resource.data.owner == request.auth.uid
+        && existsAfter(secretPath(r));
+      allow update: if isAdmin(r)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 30;
+      allow delete: if false;
+
+      match /secret/{d} {
+        allow read: if false;
+        allow create: if d == 'key'
+          && request.auth != null
+          && !exists(roomPath(r))
+          && existsAfter(roomPath(r))
+          && request.resource.data.k is string
+          && request.resource.data.k.size() >= 32;
+        allow update, delete: if false;
+      }
+
+      match /admins/{uid} {
+        allow get: if request.auth != null && request.auth.uid == uid;
+        allow list: if false;
+        allow create: if request.auth != null
+          && request.auth.uid == uid
+          && request.resource.data.k == getAfter(secretPath(r)).data.k;
+        allow update, delete: if false;
+      }
+
+      match /scores/{sid} {
+        allow read: if true;
+        allow create, update: if request.auth != null
+          && exists(roomPath(r))
+          && sid == request.auth.uid + '_' + request.resource.data.stage
+          && request.resource.data.keys().hasOnly(['nick', 'stage', 'score', 'grade', 'acc', 'time', 'at', 'uid'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.stage in ['clock', 'bad', 'forge']
+          && request.resource.data.nick is string
+          && request.resource.data.nick.size() > 0
+          && request.resource.data.nick.size() <= 12
+          && request.resource.data.score is int
+          && request.resource.data.score >= 0
+          && request.resource.data.score <= 20000;
+        allow delete: if isAdmin(r);
+      }
+    }
+  }
+}
