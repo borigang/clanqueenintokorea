@@ -34,13 +34,14 @@ export function start(root, api) {
   const chips = el("div", { class: "bd-words" }, ...words.map((w) => el("span", {}, w.w)));
   const banner = el("div", { class: "bd-banner", id: "bd-banner" });
   const shotEl = el("div", { class: "bd-shot", id: "bd-shot" });
+  const speedEl = el("div", { class: "bd-speed" });
   const slowTag = el("div", { class: "bd-slowtag", id: "bd-slowtag" }, el("i"), "SLOW MOTION");
   const panel = el("div", { class: "bd-panel", id: "bd-panel" },
     el("div", { class: "bd-timer" }, el("i", { id: "bd-bar" })),
     el("div", { class: "bd-sent", id: "bd-sent" }),
     el("div", { class: "bd-q", id: "bd-q" }),
     el("div", { class: "bd-opts", id: "bd-opts" }));
-  wrap.append(cv, hud, chips, slowTag, banner, shotEl, panel);
+  wrap.append(cv, speedEl, hud, chips, slowTag, banner, shotEl, panel);
   root.append(wrap);
 
   // ── 렌더러 ──
@@ -91,6 +92,8 @@ export function start(root, api) {
   scene.add(shuttle);
   shuttle.visible = false;
   const fx = makeFX(scene);
+  const mySwoosh = makeSwoosh(scene, "#fff2c4", 0.22, 7), opSwoosh = makeSwoosh(scene, "#ffd0d4", 0.7);
+  const wA = new THREE.Vector3(), wB = new THREE.Vector3();
   // 후처리
   const composer = new EffectComposer(renderer, msaaTarget());
   composer.addPass(new RenderPass(scene, camera));
@@ -117,8 +120,9 @@ export function start(root, api) {
   const sh = { t: 0, mode: "idle", from: null, to: null, peak: 2, dur: 1, fz: 0.7, landed: true };
   let slowStart = 0, limit = 8, q = null, phase = "idle", inc = OPP.clear;
   let slowAmt = 0, flash = 0, red = 0, shakeT = 0, timeScale = 1, fovKick = 0;
-  let myMot = null, ready = 0;
-  const O = { x: 0, tx: 0, z: 11.4, tz: 11.4, mot: null, react: null, cheer: 0, sad: 0, pose: { ...IDLE }, px: 0 };
+  let myMot = null, ready = 0, myPrep = "high";
+  let autoLeft = 0, stopT = 0, finish = 0;
+  const O = { x: 0, tx: 0, z: 11.4, tz: 11.4, mot: null, react: null, cheer: 0, sad: 0, hop: 0, pose: { ...IDLE }, px: 0 };
   let crowdCheer = 0, confetti = false;
   const lookCur = V3(0, 0.85, 9), lookGoal = V3(0, 0.85, 9);
   const camOff = V3(0, 0, 0), camStep = V3(0, 0, 0);
@@ -130,6 +134,8 @@ export function start(root, api) {
     const a = sh.from, b = sh.to;
     return V3(lerp(a.x, b.x, t), lerp(a.y, b.y, t) + sh.peak * 4 * t * (1 - t), lerp(a.z, b.z, t));
   };
+  const speedFx = () => { speedEl.className = "bd-speed"; void speedEl.offsetWidth; speedEl.className = "bd-speed show"; };
+  const oppTip = () => (human ? human.tip : opp.tip).getWorldPosition(V3());
   const shotTag = (text, cls) => { shotEl.textContent = text; shotEl.className = "bd-shot"; void shotEl.offsetWidth; shotEl.className = "bd-shot show " + cls; };
 
   // ── 상대가 친다 ──
@@ -144,11 +150,54 @@ export function start(root, api) {
     O.react = null; O.tz = 11.4; O.tx = (Math.random() - 0.5) * 2.2; O.cheer = 0; O.sad = 0;
     camStep.set(0, 0, 0); ready = 0;
     shuttle.visible = false; sh.mode = "idle"; fx.trailReset();
-    later(() => { O.mot = { keys: inc.keys, dur: inc.dur, hit: inc.hit, u: 0, fired: false }; }, 420);
+    // 문제 전에 빠르게 주고받는 자동 랠리 (0~3번)
+    autoLeft = rallies === 1 ? 1 : +pickW([["0", 2], ["1", 4], ["2", 3], ["3", 1]]);
+    phase = autoLeft ? "auto" : "idle";
+    const first = !autoLeft ? inc : rallies === 1 ? OPP.serve : OPP[pickW([["clear", 4], ["smash", 2], ["drop", 2]])];
+    later(() => { O.mot = { keys: first.keys, dur: first.dur, hit: first.hit, u: 0, fired: false, onHit: autoLeft ? () => autoIncoming(first) : launchIncoming }; }, 420);
+  }
+
+  // 상대 → 나 (자동 랠리): 내 라켓 앞 지점으로 날아오고, 맞춰서 자동으로 받아친다
+  function autoIncoming(st) {
+    const tip = oppTip();
+    sfx.hit(); sfx.whoosh(); fx.burst(tip, 8, ["#ffffff", "#ffe6a0"], 1.4);
+    const kind = st === OPP.drop ? "net" : st === OPP.smash ? "flat" : "high";
+    const tx = clamp((Math.random() - 0.5) * 2.2, -1.1, 1.1);
+    const S = { net: { y: -0.3, dz: 2.6, dy: -0.22, peak: 0.8, dur: 1.0 }, flat: { y: -0.35, dz: 0, dy: -0.15, peak: 0.05, dur: 0.6 }, high: { y: 0.25, dz: -0.2, dy: 0, peak: 2.5, dur: 1.25 } }[kind];
+    camStep.set(clamp(tx - CAM_BASE.x - 0.3, -0.9, 0.9), S.dy, S.dz);
+    const to = V3(CAM_BASE.x + camStep.x + 0.32, CAM_BASE.y + S.dy + S.y, CAM_BASE.z + camStep.z + 0.95);
+    sh.from = tip; sh.to = to; sh.peak = S.peak; sh.dur = S.dur; sh.t = 0; sh.mode = "afly"; sh.landed = false; sh.swung = false; sh.win = false;
+    sh.reply = MY[pickW(kind === "net" ? [["lift", 3], ["kill", 1]] : kind === "flat" ? [["drive", 3], ["drop", 1]] : [["clear", 3], ["smash", 3], ["drop", 2]])];
+    myPrep = kind; shuttle.visible = true; fx.trailReset(tip);
+    if (st === OPP.smash) { stopT = 0.05; shakeT = 0.3; speedFx(); }
+  }
+
+  // 나 → 상대 (자동 랠리): 상대가 낙하지점으로 달려가 맞춰 친다
+  function autoOut(def) {
+    const here = shuttle.position.clone(), pw = def.power;
+    (pw >= 1 ? sfx.smash : sfx.hit)(); buzz(pw >= 1 ? 25 : 10);
+    stopT = 0.03 + pw * 0.035; shakeT = 0.12 + pw * 0.3; flash = 0.05 + pw * 0.08; fovKick = pw * 3;
+    fx.burst(here, Math.round(8 + pw * 16), ["#ffffff", "#fff2c4"], 1.5 + pw * 2);
+    if (pw >= 1) speedFx();
+    autoLeft--;
+    const deep = def === MY.clear || def === MY.lift, front = def === MY.drop;
+    const low = front;
+    let st = autoLeft > 0 ? OPP[low ? "serve" : pickW([["clear", 4], ["smash", 2], ["drop", 2]])] : inc;
+    if (low && autoLeft <= 0) { st = OPP.serve; inc = OPP.serve; }
+    if (!low && st === OPP.serve) st = OPP.clear;
+    if (autoLeft <= 0 && inc === OPP.serve && !low) inc = OPP.clear;
+    const tz = deep ? 12.8 : front ? 8.6 : 11.2, tx = clamp((Math.random() - 0.5) * 4, -2.3, 2.3);
+    const cy = low ? 0.95 : st === OPP.smash ? 2.95 : 2.5;
+    sh.from = here; sh.to = V3(tx, cy, tz - 0.3);
+    sh.peak = deep ? 2.8 : front ? 0.75 : def === MY.smash || def === MY.kill ? 0.05 : 0.35;
+    sh.dur = deep ? 1.35 : front ? 1.0 : def === MY.smash || def === MY.kill ? 0.62 : 0.78;
+    sh.t = 0; sh.mode = "ofly"; sh.landed = false; sh.next = st; sh.ostarted = false; sh.win = false;
+    O.tx = tx - 0.3; O.tz = tz; O.hop = 1;
+    later(() => camStep.set(0, 0, 0), 250);
   }
 
   function launchIncoming() {
-    const tip = (human ? human.tip : opp.tip).getWorldPosition(V3());
+    const tip = oppTip();
     sfx.hit(); sfx.whoosh();
     fx.burst(tip, 10, ["#ffffff", "#ffe6a0"], 1.6);
     const S = inc.sh;
@@ -158,8 +207,9 @@ export function start(root, api) {
     shuttle.visible = true; fx.trailReset(sh.from);
     const meet = traj(S.fz + 0.08);
     camStep.set(clamp(meet.x - CAM_BASE.x, -0.7, 0.7) * 0.55, inc.cam.dy, inc.cam.dz);
-    phase = "incoming";
+    phase = "incoming"; myPrep = inc.prep;
     if (inc.tag) shotTag(inc.tag, "opp");
+    if (inc === OPP.smash) { stopT = 0.06; shakeT = 0.35; speedFx(); }
   }
 
   function slowmo() {
@@ -212,14 +262,16 @@ export function start(root, api) {
   }
 
   function impact(def) {
+    if (def.auto) return autoOut(def.base);
     const here = shuttle.position.clone();
     const pw = def.power;
+    stopT = 0.05 + pw * 0.05; if (pw >= 1) speedFx();
     (pw >= 1 ? sfx.smash : sfx.hit)(); if (pw >= 1.5) later(sfx.smash, 40);
     buzz(pw >= 1 ? 40 : 18);
     flash = 0.15 + pw * 0.22; shakeT = 0.2 + pw * 0.45; fovKick = pw * 5;
     fx.burst(here, Math.round(14 + pw * 34), pw >= 1 ? ["#fff6c8", "#ffc93c", "#ffffff"] : ["#ffffff", "#cfe7ff"], 2 + pw * 3);
     const o = def.out, side = Math.random() < 0.5 ? -1 : 1;
-    sh.from = here; sh.to = V3(side * o.dx, 0.03, o.z); sh.peak = o.peak; sh.t = 0; sh.dur = o.dur; sh.mode = "back"; sh.landed = false;
+    sh.from = here; sh.to = V3(side * o.dx, 0.03, o.z); sh.peak = o.peak; sh.t = 0; sh.dur = o.dur; sh.mode = "back"; sh.landed = false; sh.win = pw >= 0.9; sh.landAt = 0;
     shotTag(def.label, def.cls);
     crowdCheer = Math.max(crowdCheer, 0.6 + pw * 0.4);
     // 상대 반응
@@ -229,7 +281,7 @@ export function start(root, api) {
     if (def.react === "dive") O.tx = clamp(side * o.dx * 0.85, -2.6, 2.6);
     else if (def.react === "back") { O.tx = side * o.dx * 0.6; O.tz = 13.1; }
     else if (def.react === "fwd") { O.tx = side * o.dx * 0.8; O.tz = 8.9; }
-    later(() => point(true), o.dur * 1000 + 380);
+    later(() => point(true), o.dur * 1000 * (sh.win ? 1.9 : 1) + 380);
   }
 
   function point(mine) {
@@ -259,7 +311,13 @@ export function start(root, api) {
   const tmpV = new THREE.Vector3();
   function frame(now) {
     if (!alive) return;
-    const rdt = Math.min(0.05, (now - last) / 1000); last = now;
+    const raw = Math.min(0.05, (now - last) / 1000); last = now;
+    // 히트스톱(타격 순간 찰나의 멈춤) + 결정타 착지 슬로우
+    let rdt = raw;
+    if (stopT > 0) { stopT -= raw; rdt = raw * 0.03; }
+    const finTarget = sh.mode === "back" && sh.win && sh.t > 0.35 && (!sh.landed || now - sh.landAt < 450) ? 1 : 0;
+    finish = lerp(finish, finTarget, Math.min(1, raw * (finTarget ? 9 : 4)));
+    rdt *= 1 - finish * 0.72;
     timeScale = lerp(timeScale, phase === "ask" ? 0.06 : 1, rdt * 8);
     const dt = rdt * timeScale; T += dt;
 
@@ -272,12 +330,26 @@ export function start(root, api) {
     }
     // 셔틀콕 진행
     if (sh.mode === "fly") { sh.t += dt / sh.dur; if (sh.t >= sh.fz) { sh.t = sh.fz; slowmo(); } }
+    else if (sh.mode === "afly") {
+      sh.t = Math.min(1, sh.t + dt / sh.dur);
+      const d = sh.reply;
+      if (!sh.swung && (1 - sh.t) * sh.dur <= d.hit * d.dur) { sh.swung = true; startMy({ ...d, auto: true, base: d, jump: d.jump ? d.jump * 0.6 : 0 }); }
+    } else if (sh.mode === "ofly") {
+      sh.t = Math.min(1, sh.t + dt / sh.dur);
+      const st = sh.next;
+      if (!sh.ostarted && (1 - sh.t) * sh.dur <= st.hit * st.dur) {
+        sh.ostarted = true;
+        O.mot = { keys: st.keys, dur: st.dur, hit: st.hit, u: 0, fired: false, onHit: autoLeft > 0 ? () => autoIncoming(st) : launchIncoming };
+      }
+    }
     else if (sh.mode === "slow" && phase === "resolve") sh.t = Math.min(sh.fz + 0.12, sh.t + rdt * 0.06);
     else if (sh.mode === "back" || sh.mode === "miss") {
       sh.t = Math.min(1, sh.t + rdt / sh.dur);
       if (sh.t >= 1 && !sh.landed) {
-        sh.landed = true;
-        sfx.thud(); fx.burst(sh.to, 18, ["#c9a27a", "#8a6a4a", "#ffffff"], 1.4);
+        sh.landed = true; sh.landAt = now;
+        sfx.thud(); fx.burst(sh.to, sh.win ? 40 : 18, ["#c9a27a", "#8a6a4a", "#ffffff"], sh.win ? 2.4 : 1.4);
+        fx.ring(sh.to, sh.mode === "miss" ? "#ff6a6a" : "#fff1c0", sh.win ? 1.6 : 0.9);
+        if (sh.win) { shakeT = Math.max(shakeT, 0.5); buzz(30); }
         if (sh.mode === "miss") { shakeT = 0.8; red = 1; }
       }
     }
@@ -299,7 +371,7 @@ export function start(root, api) {
     bloom.strength = 0.16 + slowAmt * 0.18 + flash * 0.4;
 
     // 내 스트로크 (백스윙 → 임팩트 → 팔로스루)
-    ready = lerp(ready, phase === "incoming" || phase === "ask" ? 1 : 0, rdt * (phase === "ask" ? 2.5 : 4));
+    ready = lerp(ready, phase === "incoming" || phase === "ask" || sh.mode === "afly" ? 1 : 0, rdt * (phase === "ask" ? 2.5 : 5));
     let jumpNow = 0;
     if (myMot) {
       const d = myMot.def;
@@ -311,7 +383,7 @@ export function start(root, api) {
       if (d.roll) camRoll = lerp(camRoll, Math.sin(u * Math.PI) * d.roll, rdt * 10);
       if (myMot.u >= 1) myMot = null;
     } else {
-      const tgt = lerpPose(FP_IDLE, FP_PREP[inc.prep], ease.inOut(clamp(ready, 0, 1)));
+      const tgt = lerpPose(FP_IDLE, FP_PREP[myPrep], ease.inOut(clamp(ready, 0, 1)));
       tgt.r.z += Math.sin(T * 2) * 0.03 * (1 - ready); tgt.p.y += Math.sin(now / 420) * 0.006;
       copyPose(fpCur, lerpPose(fpCur, tgt, Math.min(1, rdt * 9)));
     }
@@ -320,10 +392,10 @@ export function start(root, api) {
 
     // 카메라: 발놀림 + 슬로우모션 줌
     const prevOff = camOff.clone();
-    camOff.lerp(camStep, Math.min(1, rdt * (phase === "incoming" ? 2.6 : 3.5)));
+    camOff.lerp(camStep, Math.min(1, rdt * (phase === "incoming" ? 2.6 : phase === "auto" ? 4.5 : 3.5)));
     const moveSp = prevOff.distanceTo(camOff) / Math.max(rdt, 1e-4);
     camJump = lerp(camJump, jumpNow, Math.min(1, rdt * 18));
-    camera.fov = lerp(52, 42, slowAmt) + fovKick; camera.updateProjectionMatrix();
+    camera.fov = lerp(52, 42, slowAmt) + fovKick - finish * 14; camera.updateProjectionMatrix();
     camera.position.set(
       CAM_BASE.x + camOff.x + Math.sin(now / 1700) * 0.03,
       CAM_BASE.y + camOff.y + camJump + Math.sin(now / 900) * 0.015 + Math.abs(Math.sin(now / 95)) * Math.min(0.05, moveSp * 0.03),
@@ -333,10 +405,14 @@ export function start(root, api) {
       const k = phase === "incoming" ? 0.55 : Math.max(slowAmt, 0.5);
       const off = d * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.42;
       lookGoal.set(lerp(0, sp.x * 0.6, k), lerp(0.85, Math.min(sp.y - off * k, 2.4), k), lerp(9, sp.z, k * 0.8));
-    } else if (sh.mode === "back" && !sh.landed) {
-      const sp = shuttle.position; lookGoal.set(sp.x * 0.5, Math.min(0.9 + sp.y * 0.25, 2.2), Math.max(sp.z, 7));
+    } else if (sh.mode === "afly") {
+      const sp = shuttle.position; lookGoal.set(sp.x * 0.45, lerp(0.9, Math.min(sp.y, 2.6), 0.45), lerp(9, sp.z, 0.4));
+    } else if (sh.mode === "ofly") {
+      const sp = shuttle.position; lookGoal.set(sp.x * 0.4, Math.min(0.9 + sp.y * 0.25, 2.0), Math.max(sp.z, 8));
+    } else if (sh.mode === "back" && (!sh.landed || finish > 0.05)) {
+      const sp = shuttle.position; lookGoal.set(lerp(sp.x * 0.5, sp.x, finish), lerp(Math.min(0.9 + sp.y * 0.25, 2.2), sp.y + 0.3, finish), Math.max(sp.z, 7));
     } else lookGoal.set(0, 0.85, 9);
-    lookCur.lerp(lookGoal, Math.min(1, rdt * 6));
+    lookCur.lerp(lookGoal, Math.min(1, raw * (finish > 0.1 ? 10 : 6)));
     if (shakeT) camera.position.add(V3((Math.random() - 0.5) * 0.08 * shakeT, (Math.random() - 0.5) * 0.06 * shakeT, 0));
     camera.lookAt(lookCur);
     if (camRoll) camera.rotateZ(camRoll);
@@ -352,14 +428,22 @@ export function start(root, api) {
       pose = { ...samplePose(r.keys, r.u) }; pose.roll *= r.dir; pose.rz = 0.3 + (pose.rz - 0.3) * r.dir;
     }
     for (const key in O.pose) O.pose[key] = lerp(O.pose[key], pose[key], Math.min(1, rdt * 16));
-    const reactSp = O.react ? 6 : 2.2;
+    const reactSp = O.react ? 6 : 4.2;
     O.x = lerp(O.x, O.tx, Math.min(1, rdt * reactSp * Math.max(timeScale, 0.12)));
-    O.z = lerp(O.z, O.tz, Math.min(1, rdt * (O.react ? 3.2 : 2) * Math.max(timeScale, 0.12)));
+    O.z = lerp(O.z, O.tz, Math.min(1, rdt * (O.react ? 3.2 : 3.4) * Math.max(timeScale, 0.12)));
+    O.hop = Math.max(0, O.hop - rdt * 3.2);
     const oSp = Math.abs(O.x - O.px) / Math.max(rdt, 1e-4); O.px = O.x;
     O.cheer = Math.max(0, O.cheer - rdt * 0.6); O.sad = Math.max(0, O.sad - rdt * 0.6);
-    animPlayer(opp, T, { x: O.x, z: O.z, pose: O.pose, step: Math.min(1, oSp * 0.5), cheer: O.cheer, sad: O.sad });
+    animPlayer(opp, T, { x: O.x, z: O.z, pose: O.pose, step: Math.min(1, oSp * 0.5), cheer: O.cheer, sad: O.sad, hop: O.hop > 0 ? Math.sin((1 - O.hop) * Math.PI) * 0.12 : 0 });
     if (human) human.update(O.pose);
-    if (O.mot && !O.mot.fired && O.mot.u >= O.mot.hit) { O.mot.fired = true; opp.root.updateMatrixWorld(true); launchIncoming(); }
+    if (O.mot && !O.mot.fired && O.mot.u >= O.mot.hit) { O.mot.fired = true; opp.root.updateMatrixWorld(true); (O.mot.onHit || launchIncoming)(); }
+
+    // 라켓 잔상 (스윙 궤적)
+    myRacket.localToWorld(wA.set(0, 0.74, 0)); myRacket.localToWorld(wB.set(0, 0.64, 0));
+    mySwoosh.push(wA, wB, !!myMot && myMot.u > 0.15 && myMot.u < 0.8);
+    const oR = (human ? human.tip : opp.tip).parent;
+    oR.localToWorld(wA.set(0, 0.74, 0)); oR.localToWorld(wB.set(0, 0.4, 0));
+    opSwoosh.push(wA, wB, !!O.mot && O.mot.u > O.mot.hit - 0.2 && O.mot.u < O.mot.hit + 0.25);
 
     // 관중·환경
     crowdCheer = Math.max(0, crowdCheer - rdt * 0.5);
@@ -698,7 +782,7 @@ function animPlayer(P, T, s) {
   P.root.position.x = s.x; P.root.position.z = s.z;
   const bob = Math.abs(Math.sin(T * 5)) * 0.025;
   const hop = s.cheer > 0 ? Math.abs(Math.sin(T * 10)) * 0.18 * Math.min(1, s.cheer) : 0;
-  P.body.position.y = q.y + bob + hop;
+  P.body.position.y = q.y + bob + hop + (s.hop || 0);
   P.body.rotation.set(q.lean + (s.sad > 0 ? 0.3 * Math.min(1, s.sad) : 0), q.tw, q.roll);
   const stride = Math.sin(T * 16) * s.step * 0.55, idle = Math.sin(T * 5) * 0.08;
   P.legs[0].rotation.x = q.lg + idle + stride; P.legs[1].rotation.x = -q.lg * 0.7 - idle - stride;
@@ -762,13 +846,19 @@ function makeFX(scene) {
   const sparks = new THREE.Points(sg, new THREE.PointsMaterial({ size: 0.09, map: glowTex(), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   sparks.frustumCulled = false; scene.add(sparks);
   let si = 0;
+  // 착지 충격파 링
+  const ringGeo = new THREE.RingGeometry(0.72, 1, 56); ringGeo.rotateX(-Math.PI / 2);
+  const rings = [0, 1, 2, 3].map(() => { const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); m.visible = false; scene.add(m); return m; });
+  let ri = 0;
   const spawn = (p, v, c, l) => { const i = si = (si + 1) % SN; sp[i * 3] = p.x; sp[i * 3 + 1] = p.y; sp[i * 3 + 2] = p.z; sv[i].copy(v); base[i].set(c); life[i] = l; };
 
   return {
     trailReset(p) { hist.length = 0; if (p) hist.push(p.clone()); },
+    ring(p, col, size) { const r = rings[ri = (ri + 1) % rings.length]; r.position.set(p.x, 0.02, p.z); r.material.color.set(col); r.userData = { t: 0, size }; r.visible = true; },
     trailPush(p, on) { if (on) hist.unshift(p.clone()); else if (hist.length) hist.pop(); if (hist.length > TN) hist.length = TN; },
     burst(p, n, cols, speed) { for (let k = 0; k < n; k++) { const v = V3(Math.random() - 0.5, Math.random() - 0.2, Math.random() - 0.5).normalize().multiplyScalar(speed * (0.4 + Math.random())); spawn(p, v, cols[k % cols.length], 0.6 + Math.random() * 0.5); } },
     update(rdt, dt, slow, confetti) {
+      for (const r of rings) { if (!r.visible) continue; const u = (r.userData.t += rdt * 1.8); if (u >= 1) { r.visible = false; continue; } const k = ease.out(u) * r.userData.size; r.scale.set(k, k, k); r.material.opacity = (1 - u) * 0.85; }
       for (let i = 0; i < TN; i++) {
         const h = hist[i];
         if (h) { trailPos.set([h.x, h.y, h.z], i * 3); const a = (1 - i / TN) * 0.75; trailCol.set([a, a * 0.92, a * 0.7], i * 3); }
@@ -788,6 +878,32 @@ function makeFX(scene) {
         sc[i * 3] = base[i].r * a; sc[i * 3 + 1] = base[i].g * a; sc[i * 3 + 2] = base[i].b * a;
       }
       sg.attributes.position.needsUpdate = true; sg.attributes.color.needsUpdate = true;
+    },
+  };
+}
+
+// 라켓 스윙 잔상 (리본)
+function makeSwoosh(scene, color, amt = 0.6, N = 16) {
+  const pos = new Float32Array(N * 6), col = new Float32Array(N * 6);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  const idx = []; for (let i = 0; i < N - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } g.setIndex(idx);
+  const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  mesh.frustumCulled = false; scene.add(mesh);
+  const base = new THREE.Color(color), hist = [];
+  return {
+    push(a, b, on) {
+      if (on) hist.unshift([a.clone(), b.clone()]); else if (hist.length) hist.pop();
+      if (hist.length > N) hist.length = N;
+      const lastH = hist[hist.length - 1];
+      for (let i = 0; i < N; i++) {
+        const h = hist[i] || lastH;
+        if (!h) { pos.fill(0); col.fill(0); break; }
+        pos.set([h[0].x, h[0].y, h[0].z, h[1].x, h[1].y, h[1].z], i * 6);
+        const k = hist[i] ? (1 - i / N) * (1 - i / N) * amt : 0;
+        col.set([base.r * k, base.g * k, base.b * k, base.r * k * 0.25, base.g * k * 0.25, base.b * k * 0.25], i * 6);
+      }
+      g.attributes.position.needsUpdate = true; g.attributes.color.needsUpdate = true;
     },
   };
 }

@@ -350,3 +350,10 @@ mark { background-repeat: no-repeat; background-size: 100% 100%; }
   100% { opacity: 0; transform: translateY(-24px) scale(1.08) skewX(-12deg); }
 }
 @keyframes oppIn { 0% { opacity: 0; transform: translateY(8px); } 15%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+
+/* 배드민턴 스매시 집중선 */
+.bd-speed { position: absolute; inset: -25%; z-index: 4; pointer-events: none; opacity: 0;
+  background: repeating-conic-gradient(from 0deg at 50% 45%, rgba(255,255,255,0) 0deg 2.1deg, rgba(255,255,255,.5) 2.3deg 2.6deg, rgba(255,255,255,0) 2.9deg 5.5deg);
+  -webkit-mask: radial-gradient(circle at 50% 45%, transparent 22%, #000 62%); mask: radial-gradient(circle at 50% 45%, transparent 22%, #000 62%); }
+.bd-speed.show { animation: speedLines .5s ease-out; }
+@keyframes speedLines { 0% { opacity: 0; transform: scale(1.2) rotate(0deg); } 12% { opacity: .85; } 100% { opacity: 0; transform: scale(1) rotate(4deg); } }
