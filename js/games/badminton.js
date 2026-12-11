@@ -607,3 +607,5 @@ const GradeShader = {
       gl_FragColor = vec4(col, 1.0);
     }`,
 };
+
+export { makeShuttle, makeRacket };

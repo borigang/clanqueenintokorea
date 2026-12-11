@@ -4,7 +4,7 @@ import { net, initNet, createRoom, submitScore, watchScores, myScoreId, deleteSc
 const STAGES = {
   clock: {
     lv: "초급", color: "green", emoji: "🕰️", name: "시간을 맞추는 시계공", theme: "시제 · 동사 형태 어법",
-    load: () => import("./games/clock.js"),
+    load: () => load3d("clock", "clock2d"),
     rules: [
       "멈춘 시계 속 문장의 <b>빈칸</b>에 맞는 동사 형태 톱니를 고르세요.",
       "정답이면 <b>째깍!</b> 시곗바늘이 그 시제의 시간으로 움직여요.",
@@ -14,7 +14,7 @@ const STAGES = {
   },
   bad: {
     lv: "중급", color: "yellow", emoji: "🏸", name: "다의어 배드민턴", theme: "수능 고난도 다의어",
-    load: () => (hasWebGL() ? import("./games/badminton.js").catch((e) => { console.warn("3D 로드 실패 → 2D", e); return import("./games/badminton2d.js"); }) : import("./games/badminton2d.js")),
+    load: () => load3d("badminton", "badminton2d"),
     rules: [
       "상대가 친 셔틀콕이 날아오면 <b>슬로우 모션</b>!",
       "문장 속 강조된 단어의 <b>뜻</b>을 3개 중에서 고르면 스매시.",
@@ -34,6 +34,12 @@ const STAGES = {
   },
 };
 const ORDER = ["clock", "bad", "forge"];
+// 3D 버전을 우선 불러오고, WebGL이 없거나 실패하면 2D 버전으로
+function load3d(name, fallback) {
+  const fb = () => import(`./games/${fallback}.js`);
+  if (!hasWebGL()) return fb();
+  return import(`./games/${name}.js`).catch((e) => { console.warn("3D 로드 실패 → 2D", e); return fb(); });
+}
 function hasWebGL() { try { return !!document.createElement("canvas").getContext("webgl2"); } catch { return false; } }
 
 const app = $("#app");
@@ -42,8 +48,10 @@ const nick = () => localStorage.getItem("vl.nick") || "";
 const bests = () => { try { return JSON.parse(localStorage.getItem("vl.best")) || {}; } catch { return {}; } };
 
 // ── 홈 ──
+let heroOff = null;
+function disposeHero() { if (heroOff) { try { heroOff(); } catch (e) {} heroOff = null; } }
 function home() {
-  stopGame();
+  stopGame(); disposeHero();
   const b = bests();
   const roomChip = net.mode === "cloud" && net.roomId
     ? `<span class="chip live"><i></i>${esc(net.roomName)} · 실시간 랭킹</span>`
@@ -52,11 +60,13 @@ function home() {
   const s = el("section", { class: "screen home" });
   s.innerHTML = `
     <div class="topbar">${roomChip}<button class="icon-btn" id="mute" aria-label="소리">${isMuted() ? "🔇" : "🔊"}</button></div>
-    <header class="logo">
-      <div class="logo-en">VOCA<span>LEAGUE</span></div>
-      <h1>보카 리그</h1>
-      <p>같은 반 친구들과 겨루는 고교 영어 3종 리그</p>
-    </header>
+    <div class="hero" id="hero">
+      <header class="logo">
+        <div class="logo-en">VOCA<span>LEAGUE</span></div>
+        <h1>보카 리그</h1>
+        <p>같은 반 친구들과 겨루는 고교 영어 3종 리그</p>
+      </header>
+    </div>
     <label class="nick"><span>닉네임</span><input id="nick" maxlength="12" placeholder="예) 2반 김보카" autocomplete="off" value="${esc(nick())}"></label>
     <div class="cards" id="cards"></div>
     <div class="home-actions">
@@ -81,6 +91,10 @@ function home() {
   $("#mute", s).onclick = (e) => { setMuted(!isMuted()); e.target.textContent = isMuted() ? "🔇" : "🔊"; };
   $("#rank", s).onclick = () => ranking();
   $("#teacher", s).onclick = () => teacher();
+  if (hasWebGL()) {
+    const host = $("#hero", s);
+    import("./hero.js").then((m) => { if (host.isConnected && !heroOff) { heroOff = m.mountHero(host); host.classList.add("on"); } }).catch((e) => console.warn(e));
+  }
 }
 
 function go(k) {
@@ -114,7 +128,7 @@ async function countdown() {
 }
 
 async function play(k) {
-  stopGame();
+  stopGame(); disposeHero();
   app.innerHTML = "";
   const root = el("section", { class: "screen game" });
   app.append(root);
@@ -128,6 +142,7 @@ function stopGame(clear = true) { if (cleanup) { try { cleanup(); } catch (e) {}
 
 // ── 결과 ──
 async function result(r) {
+  disposeHero();
   const st = STAGES[r.stage];
   const acc = r.total ? r.correct / r.total : 0;
   const grade = gradeOf(acc);

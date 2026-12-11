@@ -13,7 +13,8 @@ export function start(root, api) {
   root.innerHTML = "";
   const order = shuffle(PASSAGES).slice(0, PLAN.length);
   const wrap = el("div", { class: "g-forge" });
-  wrap.append(
+  const bgCv = el("canvas", { class: "fg-bg" }), fxCv = el("canvas", { class: "fg-fx" });
+  wrap.append(bgCv,
     el("div", { class: "hud" },
       el("button", { class: "hud-x", "aria-label": "그만하기", onclick: () => api.quit() }, "✕"),
       el("div", { class: "hud-mid" }, el("div", { class: "hud-title" }, "지문 ", el("b", { id: "fg-n" }, "1"), ` / ${PLAN.length}`), el("div", { class: "fg-time" }, el("i", { id: "fg-bar" }), el("span", { id: "fg-sec" }, "60"))),
@@ -23,8 +24,17 @@ export function start(root, api) {
       el("article", { class: "fg-paper", id: "fg-paper" }),
       el("div", { class: "fg-note", id: "fg-note" })),
     el("div", { class: "fg-sheet", id: "fg-sheet" }),
-    el("div", { class: "fg-stamp-layer", id: "fg-stamps" }));
+    el("div", { class: "fg-stamp-layer", id: "fg-stamps" }), fxCv);
   root.append(wrap);
+
+  // 3D 책상·도장 (WebGL이 없으면 2D 연출로 진행)
+  let desk = null;
+  try {
+    if (document.createElement("canvas").getContext("webgl2")) {
+      wrap.classList.add("g3d");
+      import("./forgeryDesk.js").then((m) => { if (alive) desk = m.createDesk(bgCv, fxCv); }).catch((e) => { console.warn(e); wrap.classList.remove("g3d"); });
+    }
+  } catch (e) {}
 
   let idx = -1, score = 0, attempts = 0, correct = 0, alive = true, raf = 0;
   const wrongs = [];
@@ -75,40 +85,47 @@ export function start(root, api) {
     $("#fg-paper").querySelectorAll("button.u").forEach((b) => b.addEventListener("click", (e) => tapWord(+b.dataset.i, b, e)));
   }
 
-  function stampAt(btn, text, cls) {
+  function stampAt(btn, text, cls, onImpact) {
     const r = btn.getBoundingClientRect();
-    const s = el("div", { class: "stamp " + cls }, text);
-    s.style.left = r.left + r.width / 2 + "px"; s.style.top = r.top + r.height / 2 + "px";
-    s.style.setProperty("--rot", (Math.random() * 24 - 12).toFixed(1) + "deg");
-    $("#fg-stamps").append(s); setTimeout(() => s.remove(), 1400);
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const mark = (ink) => {
+      const s = el("div", { class: "stamp " + cls + (ink ? " ink" : "") }, text);
+      s.style.left = x + "px"; s.style.top = y + "px";
+      s.style.setProperty("--rot", (Math.random() * 24 - 12).toFixed(1) + "deg");
+      $("#fg-stamps").append(s); setTimeout(() => s.remove(), 1500);
+    };
+    if (desk) {
+      let fired = false;
+      const hit = () => { if (fired) return; fired = true; mark(true); sfx.stamp(); buzz(30); shake($("#fg-paper"), "thump"); onImpact?.(); };
+      desk.stamp(x, y, cls === "red" ? "red" : "gray", hit);
+      setTimeout(hit, 450); // 화면이 멈춰 있어도 결과는 반드시 표시
+    }
+    else { mark(false); sfx.stamp(); buzz(25); onImpact?.(); }
   }
 
   function tapWord(i, btn) {
     if (!P || P.state !== "hunt") return;
     if (P.found.has(i) || P.bad?.has(i)) return;
     attempts++;
-    sfx.stamp(); buzz(25);
+    const r = btn.getBoundingClientRect();
     if (P.forged.has(i)) {
       correct++;
       P.found.add(i);
       score += RULE.correct; upd();
-      stampAt(btn, "위조", "red");
-      const r = btn.getBoundingClientRect(); pop("+100", r.left + r.width / 2, r.top - 10, "good");
-      render();
-      setTimeout(() => restore(i), 550);
+      P.state = "stamping";
+      stampAt(btn, "위조", "red", () => { pop("+100", r.left + r.width / 2, r.top - 10, "good"); render(); });
+      setTimeout(() => restore(i), desk ? 800 : 550);
     } else {
       P.bad = P.bad || new Set(); P.bad.add(i);
       P.endAt -= 10000;
-      stampAt(btn, "진품", "gray");
-      const r = btn.getBoundingClientRect(); pop("−10초", r.left + r.width / 2, r.top - 10, "bad");
-      sfx.bad(); shake($("#fg-paper"));
+      stampAt(btn, "진품", "gray", () => { pop("−10초", r.left + r.width / 2, r.top - 10, "bad"); sfx.bad(); desk?.pulse("#ff3b3b"); });
       wrongs.push({ head: `${P.src.t} 지문`, q: sentenceOf(i), a: `${P.src.c[i].o} 는 진품 (적절한 쓰임)`, mine: "위조로 오판", e: "문맥에 맞는 단어를 위조로 판정해 10초가 차감되었습니다." });
       render();
     }
   }
 
   function restore(i) {
-    if (!alive) return;
+    if (!alive || P.state !== "stamping") return;
     P.state = "restore"; P.restoring = i;
     const c = P.src.c[i];
     const sheet = $("#fg-sheet");
@@ -150,7 +167,7 @@ export function start(root, api) {
       el("div", { class: "sh-clue" }, el("span", { class: "tag" }, "단서 공개"), el("p", {}, el("b", {}, `${c.f} → ${c.o}`), " ", c.e)));
     if (allFound) {
       P.state = "between";
-      passageBonus();
+      passageBonus(); desk?.pulse("#fff0c0");
       sheet.append(el("button", { class: "btn primary", onclick: () => load() }, idx + 1 >= PLAN.length ? "감정 결과 보기 ▶" : "다음 지문 ▶"));
     } else {
       P.state = "hunt";
@@ -190,7 +207,7 @@ export function start(root, api) {
       const c = P.src.c[i];
       wrongs.push({ head: `${P.src.t} 지문`, q: sentenceOf(i, c.f), a: `${c.f} → ${c.o}`, mine: early ? "놓침" : "시간 초과", e: c.e });
     });
-    sfx.bad(); buzz([80, 40, 80]);
+    sfx.bad(); buzz([80, 40, 80]); desk?.pulse("#ff3b3b");
     render(true);
     const c = P.src.c[missed[0]];
     if (c) highlightClue(c.k);
@@ -221,7 +238,7 @@ export function start(root, api) {
   let lastSec = -1;
   function frame(now) {
     if (!alive) return;
-    if (P && (P.state === "hunt" || P.state === "restore")) {
+    if (P && (P.state === "hunt" || P.state === "restore" || P.state === "stamping")) {
       const left = (P.endAt - now) / 1000;
       const k = clamp(left / P.sec, 0, 1);
       const bar = $("#fg-bar"); bar.style.transform = `scaleX(${k})`; bar.className = k < 0.2 ? "low" : k < 0.5 ? "mid" : "";
@@ -237,5 +254,5 @@ export function start(root, api) {
 
   load();
   raf = requestAnimationFrame(frame);
-  return () => { alive = false; cancelAnimationFrame(raf); };
+  return () => { alive = false; cancelAnimationFrame(raf); desk?.dispose(); };
 }
