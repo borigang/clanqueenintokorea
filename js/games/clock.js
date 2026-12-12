@@ -156,13 +156,10 @@ export function start(root, api) {
   }
 
   function playFx(fx, o = {}) {
-    // 문구: 시제 의미 + 연속 정답·빠른 정답 표시
+    // 문구: 시제 의미
     const lab = $("#ck-fxl");
-    let txt = FX_LABEL[fx] || "";
-    if (o.fast) txt = "번개 수리 · " + txt;
-    if (streak >= 3) txt = `${streak}연속 · ` + txt;
-    lab.textContent = txt;
-    lab.className = `ck-fxlabel show fx-${fx}` + (o.fast ? " fast" : "") + (streak >= 3 ? " combo" : "");
+    lab.textContent = FX_LABEL[fx] || "";
+    lab.className = `ck-fxlabel show fx-${fx}`;
     clearTimeout(labT); labT = setTimeout(() => lab.classList.remove("show"), 1700);
 
     S.run = 1;
