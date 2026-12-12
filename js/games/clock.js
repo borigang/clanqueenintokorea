@@ -10,7 +10,8 @@ const TIERS = [
   { n: 1, lv: [4], sec: 29, name: "보스 시계 (빈칸 2개)" },
 ];
 const TOTAL = TIERS.reduce((a, t) => a + t.n, 0);
-const FX_LABEL = { now: "▶ 지금 이 순간", perf: "⟳ 과거 → 지금까지", past: "⟲ 과거 한 시점", back2: "⟲⟲ 과거의 과거", mirror: "⇋ 현실의 반대 (가정)", ques: "? 과거에 대한 추측·후회", gear: "⚙ 거꾸로 맞물린 톱니 (수동)" };
+const FX_LABEL = { now: "지금 이 순간", perf: "과거에서 지금까지", past: "과거 한 시점", back2: "과거보다 더 과거", mirror: "현실과 반대 (가정)", ques: "과거에 대한 추측·후회", gear: "톱니가 거꾸로 (수동)" };
+const PATTERNS = ["fountain", "ring", "spiral"];
 const TAU = Math.PI * 2;
 
 export function start(root, api) {
@@ -71,11 +72,11 @@ export function start(root, api) {
   // ── 상태 ──
   const used = new Set();
   const typeCnt = {};
-  let solved = 0, score = 0, answered = 0, correct = 0, asked = 0;
+  let solved = 0, score = 0, answered = 0, correct = 0, asked = 0, streak = 0, tierNo = -1, labT = 0;
   const wrongs = [];
   const t0 = performance.now();
   let q = null, qStart = 0, qSec = 26, phase = "idle", raf = 0, alive = true;
-  const S = { run: 1, dir: 1, speed: 1, hourA: -Math.PI / 2 + 0.9, minA: -Math.PI / 2 + 4.1, flip: 0, quest: 0, jam: 0, shake: 0, red: 0, flash: 0, flashCol: new THREE.Color(1, 0.85, 0.5), push: 0, clear: 0, tint: 0 };
+  const S = { ring: 0, sepia: 0, tintCol: "#b9a6ff", run: 1, dir: 1, speed: 1, hourA: -Math.PI / 2 + 0.9, minA: -Math.PI / 2 + 4.1, flip: 0, quest: 0, jam: 0, shake: 0, red: 0, flash: 0, flashCol: new THREE.Color(1, 0.85, 0.5), push: 0, clear: 0, tint: 0 };
   let anim = null;
 
   function tierNow() { let acc = 0; for (const t of TIERS) { acc += t.n; if (solved < acc) return t; } return TIERS[3]; }
@@ -85,6 +86,8 @@ export function start(root, api) {
     if (solved >= TOTAL) return clearAll();
     if (asked >= 40) return end(false);
     const t = tierNow();
+    const ti = TIERS.indexOf(t);
+    if (ti !== tierNo) { tierNo = ti; M.mood(ti); }
     const bank = t.lv[0] === 4 ? TENSE_BOSS : TENSE.filter((x) => t.lv.includes(x.lv));
     let pool = bank.filter((x) => !used.has(x));
     if (!pool.length) { bank.forEach((x) => used.delete(x)); pool = bank.filter((x) => x !== q); }
@@ -116,7 +119,7 @@ export function start(root, api) {
     const left = Math.max(0, qSec - (performance.now() - qStart) / 1000);
     btns().forEach((b) => (b.disabled = true));
     if (it.ok) {
-      correct++; solved++;
+      correct++; solved++; streak++;
       const gain = RULE.correct + Math.ceil(left) * RULE.perSec;
       score += gain; $("#ck-score").textContent = score;
       btn.classList.add("ok");
@@ -124,12 +127,13 @@ export function start(root, api) {
       $("#ck-sent").innerHTML = richSentence(q.s, { blank: q.o[0].split(" / "), clue: q.k });
       sfx.tick(); setTimeout(sfx.tock, 140); sfx.good(); buzz(20);
       markDot(true);
-      playFx(q.fx);
+      playFx(q.fx, { fast: left / qSec >= 0.7 });
       setTimeout(nextQ, 1700);
     } else wrong(btn, it.o, false);
   }
 
   function wrong(btn, chosen, timeout) {
+    streak = 0;
     $("#ck-frozen").classList.remove("show");
     if (btn) btn.classList.add("no");
     btns().forEach((b) => { if (b.querySelector(".gt").textContent === q.o[0]) b.classList.add("ok"); });
@@ -151,9 +155,16 @@ export function start(root, api) {
     else { const x = d[solved]; if (x) { x.classList.remove("miss"); void x.offsetWidth; x.classList.add("miss"); } }
   }
 
-  function playFx(fx) {
-    const lab = $("#ck-fxl"); lab.textContent = ""; lab.className = "ck-fxlabel";
-    setTimeout(() => lab.classList.remove("show"), 1500);
+  function playFx(fx, o = {}) {
+    // 문구: 시제 의미 + 연속 정답·빠른 정답 표시
+    const lab = $("#ck-fxl");
+    let txt = FX_LABEL[fx] || "";
+    if (o.fast) txt = "번개 수리 · " + txt;
+    if (streak >= 3) txt = `${streak}연속 · ` + txt;
+    lab.textContent = txt;
+    lab.className = `ck-fxlabel show fx-${fx}` + (o.fast ? " fast" : "") + (streak >= 3 ? " combo" : "");
+    clearTimeout(labT); labT = setTimeout(() => lab.classList.remove("show"), 1700);
+
     S.run = 1;
     const h0 = S.hourA, m0 = S.minA;
     let h1 = h0, m1 = m0;
@@ -164,9 +175,23 @@ export function start(root, api) {
     if (fx === "gear") { h1 = h0 + 0.3; m1 = m0 + 2; S.dir = -1; }
     anim = { fx, t0: performance.now(), d: fx === "back2" ? 1500 : 1200, h0, m0, h1, m1 };
     S.flash = 0.8; S.push = 1;
-    S.flashCol.set(fx === "mirror" || fx === "ques" ? "#b49cff" : fx === "gear" ? "#7fb6ff" : "#ffd98a");
-    if (fx === "mirror" || fx === "ques") S.tint = 1;
-    M.burst(fx === "mirror" || fx === "ques" ? "#b49cff" : "#ffd98a", 40);
+    const purple = fx === "mirror" || fx === "ques";
+    S.flashCol.set(purple ? "#b49cff" : fx === "gear" ? "#7fb6ff" : fx === "past" || fx === "back2" ? "#ffc58a" : "#ffd98a");
+    if (purple) { S.tint = 1; S.tintCol = "#b9a6ff"; }
+
+    // 시제마다 다른 움직임
+    if (fx === "now") { S.ring = 1; M.wave("#ffd98a"); }                       // 정각 알람: 시계가 울리며 흔들림
+    if (fx === "perf") M.ghost("#ffd98a");                                     // 과거→현재: 바늘이 금빛 잔상을 남기며 이어짐
+    if (fx === "past" || fx === "back2") { M.ghost("#8fb8ff"); S.tint = 1; S.tintCol = "#e8b878"; S.sepia = 1; } // 과거로: 빛바랜 화면 + 푸른 잔상
+    if (fx === "gear") M.burst("#7fb6ff", 36, { pattern: "ring", at: M.escPos });  // 수동: 톱니에서 불꽃
+
+    // 입자 모양은 매번 무작위, 연속 정답일수록 많아짐
+    const n = 36 + Math.min(streak, 8) * 8;
+    M.burst(purple ? "#b49cff" : "#ffd98a", n, { pattern: PATTERNS[Math.floor(Math.random() * PATTERNS.length)] });
+
+    if (o.fast) { M.wave("#cfe8ff", 1.3); S.flash = 1.1; S.flashCol.set("#cfe8ff"); setTimeout(() => M.burst("#ffffff", 24, { pattern: "spiral" }), 200); }
+    if (streak >= 3) M.glow(Math.min(1, streak / 8));
+    if (streak > 0 && streak % 5 === 0) { setTimeout(sfx.chime, 250); M.wave("#ffe9a8", 1.6); setTimeout(() => M.burst("#ffe9a8", 60, { pattern: "fountain" }), 300); }
   }
 
   function clearAll() {
@@ -218,9 +243,10 @@ export function start(root, api) {
     }
     S.shake = Math.max(0, S.shake - dt * 2.5); S.red = Math.max(0, S.red - dt * 1.2); S.flash = Math.max(0, S.flash - dt * 1.6);
     S.push = Math.max(0, S.push - dt * 0.9); S.tint = Math.max(0, S.tint - dt * 0.8);
+    S.ring = Math.max(0, S.ring - dt * 0.9); S.sepia = Math.max(0, S.sepia - dt * 0.7);
     if (!S.clear) S.speed = lerp(S.speed, 1, dt * 2);
     const running = S.run && !S.jam;
-    M.update(T, dt, { running, dir: S.dir * (anim ? 3 : 1) * S.speed, hourA: S.hourA, minA: S.minA, flip: S.flip, quest: S.quest, jam: S.jam, clear: S.clear });
+    M.update(T, dt, { running, dir: S.dir * (anim ? 3 : 1) * S.speed, hourA: S.hourA, minA: S.minA, flip: S.flip, quest: S.quest, jam: S.jam, clear: S.clear, ring: S.ring });
 
     // 카메라: 정지 중에는 천천히 들어가고, 정답 때 살짝 밀고 들어감
     const frozen = phase === "ask" ? 1 : 0;
@@ -231,8 +257,8 @@ export function start(root, api) {
 
     // 화면 효과
     U.uTintAmt.value = lerp(U.uTintAmt.value, frozen ? 0.22 : S.tint * 0.25, dt * 6);
-    U.uTint.value.set(S.tint > 0.05 ? "#b9a6ff" : "#a8c8ff").multiplyScalar(1.15);
-    U.uDesat.value = lerp(U.uDesat.value, frozen ? 0.15 : 0, dt * 6);
+    U.uTint.value.set(S.tint > 0.05 ? S.tintCol : "#a8c8ff").multiplyScalar(1.15);
+    U.uDesat.value = lerp(U.uDesat.value, frozen ? 0.15 : S.sepia * 0.45, dt * 6);
     U.uRed.value = S.red; U.uFlash.value = S.flash * 0.5; U.uFlashCol.value.copy(S.flashCol); U.uTime.value = T;
     PP.bloom.strength = 0.3 + S.flash * 0.5 + S.clear * 0.5;
     perf(dt);
@@ -255,6 +281,15 @@ function buildMovement(scene) {
   scene.add(key, key.target);
   const rim = new THREE.PointLight("#7fa8ff", 9, 12, 2); rim.position.set(3, 2.2, -3); scene.add(rim);
   const warm = new THREE.PointLight("#ffb86b", 4, 10, 2); warm.position.set(2.5, 1.5, 2.5); scene.add(warm);
+  // 단계마다 조명 분위기: 아침 → 한낮 → 노을 → 밤(보스)
+  const MOODS = [
+    { key: "#ffe2b0", ki: 34, rim: "#7fa8ff", ri: 9, warm: "#ffb86b", wi: 4, bg: "#0a0705" },
+    { key: "#fff4de", ki: 42, rim: "#9fd4ff", ri: 7, warm: "#ffe0a8", wi: 3, bg: "#0c0b09" },
+    { key: "#ff9c5e", ki: 32, rim: "#ff5f8a", ri: 11, warm: "#ff7a3c", wi: 6, bg: "#140604" },
+    { key: "#a9bcff", ki: 24, rim: "#7b5cff", ri: 15, warm: "#4a6bff", wi: 4, bg: "#04050e" },
+  ];
+  let mood = MOODS[0];
+  const cTmp = new THREE.Color();
   scene.add(new THREE.AmbientLight("#40302a", 0.25));
 
   const root = new THREE.Group(); scene.add(root);
@@ -373,17 +408,70 @@ function buildMovement(scene) {
   sparks.frustumCulled = false; root.add(sparks);
   let si = 0;
 
+  // 퍼지는 빛 고리
+  const waves = [0, 1, 2].map(() => {
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 96), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    m.rotation.x = -Math.PI / 2; m.position.y = 0.7; m.visible = false; root.add(m); return { m, t: 1, k: 1 };
+  });
+  let wi = 0;
+  // 분침 잔상
+  const ghostMats = [], hist = [];
+  const ghosts = [0, 1, 2, 3].map(() => {
+    const gm = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+    ghostMats.push(gm);
+    const g = new THREE.Group(); g.add(new THREE.Mesh(mm.geometry, gm)); g.position.y = 0.13; dial.add(g); return g;
+  });
+  let ghostAmt = 0, glowAmt = 0;
+  // 연속 정답 때 케이스 링이 빛남
+  caseRing.material.emissive = new THREE.Color("#ffb347"); caseRing.material.emissiveIntensity = 0;
+
   let escStep = 0;
+  const ORIGIN = V3(0, 0.9, 0);
   return {
-    burst(color, n) {
+    escPos: V3(0.35, 0.45, -1.5),
+    burst(color, n, o = {}) {
+      const at = o.at || ORIGIN, pat = o.pattern || "fountain";
       for (let k = 0; k < n; k++) {
         const i = si = (si + 1) % SN, a = Math.random() * TAU;
-        sp.set([Math.cos(a) * 0.2, 0.9, Math.sin(a) * 0.2], i * 3);
-        sv[i].set(Math.cos(a) * (1 + Math.random() * 2.5), 1 + Math.random() * 2.5, Math.sin(a) * (1 + Math.random() * 2.5));
+        if (pat === "ring") {        // 바닥을 따라 둥글게 퍼짐
+          sp.set([at.x + Math.cos(a) * 0.15, at.y, at.z + Math.sin(a) * 0.15], i * 3);
+          const v = 2.6 + Math.random() * 1.2; sv[i].set(Math.cos(a) * v, 0.8 + Math.random() * 0.6, Math.sin(a) * v);
+        } else if (pat === "spiral") { // 나선으로 감기며 올라감
+          const r = 0.4 + Math.random() * 1.4;
+          sp.set([at.x + Math.cos(a) * r, at.y - 0.2, at.z + Math.sin(a) * r], i * 3);
+          sv[i].set(-Math.sin(a) * 2.4, 3 + Math.random() * 2, Math.cos(a) * 2.4);
+        } else {                       // 분수처럼 솟음
+          sp.set([at.x + Math.cos(a) * 0.2, at.y, at.z + Math.sin(a) * 0.2], i * 3);
+          sv[i].set(Math.cos(a) * (1 + Math.random() * 2.5), 1 + Math.random() * 2.5, Math.sin(a) * (1 + Math.random() * 2.5));
+        }
         base[i].set(color); life[i] = 0.8 + Math.random() * 0.6;
       }
     },
+    wave(color, k = 1) { const w = waves[wi = (wi + 1) % waves.length]; w.m.material.color.set(color); w.t = 0; w.k = k; w.m.visible = true; },
+    ghost(color) { ghostMats.forEach((m) => m.color.set(color)); ghostAmt = 1; },
+    glow(k) { glowAmt = Math.max(glowAmt, k); },
+    mood(i) { mood = MOODS[Math.min(i, MOODS.length - 1)]; },
     update(T, dt, st) {
+      // 조명 분위기 천천히 바뀜
+      const mk = Math.min(1, dt * 1.5);
+      key.color.lerp(cTmp.set(mood.key), mk); key.intensity = lerp(key.intensity, mood.ki, mk);
+      rim.color.lerp(cTmp.set(mood.rim), mk); rim.intensity = lerp(rim.intensity, mood.ri, mk);
+      warm.color.lerp(cTmp.set(mood.warm), mk); warm.intensity = lerp(warm.intensity, mood.wi, mk);
+      scene.background.lerp(cTmp.set(mood.bg), mk);
+      // 알람처럼 흔들림
+      root.rotation.z = Math.sin(T * 55) * 0.018 * st.ring; root.rotation.x = Math.cos(T * 47) * 0.012 * st.ring;
+      root.position.y = Math.abs(Math.sin(T * 26)) * 0.05 * st.ring;
+      waves.forEach((w) => {
+        if (!w.m.visible) return;
+        w.t += dt / 0.9; const s = 1.2 + w.t * 3.2 * w.k;
+        w.m.scale.set(s, s, 1); w.m.material.opacity = Math.max(0, 1 - w.t) * 0.85;
+        if (w.t >= 1) w.m.visible = false;
+      });
+      hist.push(st.minA); if (hist.length > 40) hist.shift();
+      ghostAmt = Math.max(0, ghostAmt - dt * 0.6);
+      ghosts.forEach((g, i) => { const h = hist[Math.max(0, hist.length - 1 - (i + 1) * 4)]; g.rotation.y = -h; ghostMats[i].opacity = ghostAmt * (0.55 - i * 0.12); g.visible = ghostAmt > 0.01; });
+      glowAmt = Math.max(0, glowAmt - dt * 0.35);
+      caseRing.material.emissiveIntensity = glowAmt * (0.6 + Math.sin(T * 8) * 0.25) + st.clear * 0.4;
       const run = st.running ? 1 : 0;
       // 이스케이프 휠은 '째깍' 단위로 끊어서 회전
       gears.forEach(({ g, s }, i) => {

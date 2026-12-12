@@ -430,3 +430,7 @@ mark { background-repeat: no-repeat; background-size: 100% 100%; }
 .qr-big small { font-size: 15px; color: #555; }
 .qr-big .btn { color: #333; border-color: #ccc; }
 .rk-head .back + h2 { flex: 1; }
+.ck-fxlabel.fx-past, .ck-fxlabel.fx-back2 { color: #f3c98e; border-color: rgba(232,184,120,.5); }
+.ck-fxlabel.fx-gear { color: #a9cdff; border-color: rgba(127,182,255,.5); }
+.ck-fxlabel.fast { color: #dff0ff; border-color: rgba(170,215,255,.7); }
+.ck-fxlabel.combo { box-shadow: 0 0 18px rgba(255,201,60,.45); }
