@@ -677,20 +677,15 @@ export const POLY = [
 
 // 한 판에 쓸 단어 n개를 고르고, 단어가 고르게 돌아가며 나오도록 문장 순서를 정함
 // (같은 단어 안에서는 뜻이 번갈아 나오게 섞음)
-export function pickDeck(n = 5) {
+// 한 판에 나올 문제: 단어마다 한 문제씩, 서로 다른 단어로 n개 (7점제 최대 13랠리)
+export function pickDeck(n = 13) {
   const mix = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const words = mix(POLY).slice(0, n);
-  const queues = words.map((w) => {
-    const byMeaning = w.m.map((_, mi) => mix(w.s.filter(([, k]) => k === mi)));
-    const order = []; for (let r = 0; r < 4; r++) mix(byMeaning).forEach((g) => g[r] && order.push(g[r]));
-    return order.map(([s, mi]) => ({ w, s, mi }));
+  const deck = words.map((w) => {
+    const mi = Math.floor(Math.random() * w.m.length);
+    const pool = w.s.filter(([, k]) => k === mi);
+    const [s] = pool[Math.floor(Math.random() * pool.length)];
+    return { w, s, mi };
   });
-  const deck = [];
-  let prev = null;
-  for (let r = 0; r < 12; r++) {
-    let round = mix(queues);
-    if (round.length > 1 && round[0][0]?.w === prev) round.push(round.shift());
-    round.forEach((q) => { if (q[r]) { deck.push(q[r]); prev = q[r].w; } });
-  }
   return { words, deck };
 }

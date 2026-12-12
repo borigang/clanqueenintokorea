@@ -10,14 +10,14 @@ import { pickDeck } from "../data/poly.js";
 import { ASSET, applyHDR, msaaTarget, makeRenderer, perfGuard, isLow, shadowSize } from "../gfx.js";
 import { el, $, shuffle, sfx, buzz, pop, richSentence, RULE, clamp, lerp, ease, gnow, gclock, qid } from "../util.js";
 
-const WIN = 11;
+const WIN = 7;
 const HALL_ROT = 0;
 const HUMAN = "Xbot";
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
 export function start(root, api) {
   root.innerHTML = "";
-  const { words, deck } = pickDeck(5); // 한 판에 다의어 5개, 단어가 고르게 돌아가며 출제
+  const { words, deck } = pickDeck(13); // 한 판에 서로 다른 다의어 13개, 단어마다 한 문제
   let di = 0;
 
   // ── DOM (HUD · 문제 패널) ──
@@ -27,10 +27,9 @@ export function start(root, api) {
     el("button", { class: "hud-x", "aria-label": "그만하기", onclick: () => api.quit() }, "✕"),
     el("div", { class: "bd-board" },
       el("div", { class: "side me" }, el("small", {}, "나"), el("b", { id: "bd-me" }, "0")),
-      el("div", { class: "vs" }, "11점 선승"),
+      el("div", { class: "vs" }, "7점 선승"),
       el("div", { class: "side op" }, el("b", { id: "bd-op" }, "0"), el("small", {}, "상대"))),
     el("div", { class: "hud-score" }, el("small", {}, "SCORE"), el("b", { id: "bd-score" }, "0")));
-  const chips = el("div", { class: "bd-words" }, ...words.map((w) => el("span", {}, w.w)));
   const banner = el("div", { class: "bd-banner", id: "bd-banner" });
   const shotEl = el("div", { class: "bd-shot", id: "bd-shot" });
   const speedEl = el("div", { class: "bd-speed" });
@@ -40,7 +39,7 @@ export function start(root, api) {
     el("div", { class: "bd-sent", id: "bd-sent" }),
     el("div", { class: "bd-q", id: "bd-q" }),
     el("div", { class: "bd-opts", id: "bd-opts" }));
-  wrap.append(cv, speedEl, hud, chips, slowTag, banner, shotEl, panel);
+  wrap.append(cv, speedEl, hud, slowTag, banner, shotEl, panel);
   root.append(wrap);
 
   // ── 렌더러 ──
@@ -210,7 +209,7 @@ export function start(root, api) {
 
   function slowmo() {
     sh.mode = "slow"; phase = "ask"; slowStart = gnow();
-    limit = Math.max(20, 23 - me * 0.3);
+    limit = Math.max(20, 23 - me * 0.5);
     sfx.slow(); buzz(15);
     $("#bd-sent").innerHTML = richSentence(q.s);
     $("#bd-q").innerHTML = `여기서 <b>${q.w.w}</b>의 뜻은?`;
@@ -356,10 +355,11 @@ export function start(root, api) {
       shuttle.position.copy(p);
       if (sh.t < 1) { tmpV.copy(p2).sub(p); if (tmpV.lengthSq() > 1e-8) shuttle.lookAt(tmpV.add(p)); }
       else { shuttle.rotation.set(-0.3, shuttle.rotation.y, 0); }
+      if (slowAmt > 0.01) shuttle.rotateX(0.5 * slowAmt); // 슬로우모션 땐 옆모습이 보이게 살짝 기울인다
       shuttle.rotateZ(T * 6);
       fx.trailPush(p, phase !== "ask" && sh.t < 1);
     }
-    shuttle.userData.glow.material.opacity = 0.6 * slowAmt;
+    shuttle.userData.glow.material.opacity = 0.3 * slowAmt;
 
     // 슬로우모션·화면효과
     slowAmt = lerp(slowAmt, phase === "ask" ? 1 : 0, rdt * 5);
@@ -399,10 +399,15 @@ export function start(root, api) {
       CAM_BASE.y + camOff.y + camJump + Math.sin(now / 900) * 0.015 + Math.abs(Math.sin(now / 95)) * Math.min(0.05, moveSp * 0.03),
       CAM_BASE.z + camOff.z + slowAmt * 0.25);
     if (phase === "ask" || phase === "incoming" || (phase === "resolve" && myMot && !myMot.fired)) {
-      const sp = shuttle.position, d = sp.distanceTo(camera.position);
+      // 셔틀콕이 화면 위쪽 1/4쯤(문제 패널 위, 점수판 아래)에 오도록 각도로 겨눈다
+      const sp = shuttle.position, cp = camera.position;
       const k = phase === "incoming" ? 0.55 : Math.max(slowAmt, 0.5);
-      const off = d * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.42;
-      lookGoal.set(lerp(0, sp.x * 0.6, k), lerp(0.85, Math.min(sp.y - off * k, 2.4), k), lerp(9, sp.z, k * 0.8));
+      const dx = sp.x - cp.x, dz = sp.z - cp.z, hz = Math.max(0.3, Math.hypot(dx, dz));
+      const pitch = Math.atan2(sp.y - cp.y, hz) - THREE.MathUtils.degToRad(camera.fov / 2) * 0.5 * k;
+      const yaw = Math.atan2(dx * 0.6, dz);
+      const R = 9 - cp.z;
+      const aim = V3(cp.x + Math.sin(yaw) * Math.cos(pitch) * R, cp.y + Math.sin(pitch) * R, cp.z + Math.cos(yaw) * Math.cos(pitch) * R);
+      lookGoal.set(lerp(0, aim.x, k), lerp(0.85, aim.y, k), lerp(9, aim.z, k));
     } else if (sh.mode === "afly") {
       const sp = shuttle.position; lookGoal.set(sp.x * 0.45, lerp(0.9, Math.min(sp.y, 2.6), 0.45), lerp(9, sp.z, 0.4));
     } else if (sh.mode === "ofly") {
@@ -792,22 +797,40 @@ function animPlayer(P, T, s) {
   }
 }
 
+// 셔틀콕: 코르크가 아래, 깃털 치마가 위로 펼쳐진 모양 (높이 약 1.3)
+function shuttleBody() {
+  const g = new THREE.Group();
+  const N = 16, R0 = 0.2, R1 = 0.5, H = 0.8, Y0 = 0.08;
+  const tex = canvasTex(512, 256, (c, w, h) => {
+    c.clearRect(0, 0, w, h);
+    const fw = w / N;
+    for (let i = 0; i < N; i++) {
+      const x = i * fw, cx = x + fw / 2;
+      const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "#ffffff"); gr.addColorStop(0.75, "#f1f3fa"); gr.addColorStop(1, "#d9deec");
+      c.fillStyle = gr; c.beginPath(); c.moveTo(x, h); c.lineTo(x, h * 0.28); c.quadraticCurveTo(x, 4, cx, 4); c.quadraticCurveTo(x + fw, 4, x + fw, h * 0.28); c.lineTo(x + fw, h); c.closePath(); c.fill();
+      c.strokeStyle = "rgba(140,150,180,.55)"; c.lineWidth = 1; c.beginPath(); c.moveTo(x + 0.5, h); c.lineTo(x + 0.5, h * 0.3); c.stroke();
+      c.strokeStyle = "rgba(150,160,190,.9)"; c.lineWidth = 3; c.beginPath(); c.moveTo(cx, h); c.lineTo(cx, 18); c.stroke();
+    }
+    c.fillStyle = "rgba(60,70,110,.5)"; c.fillRect(0, h * 0.46, w, 4); c.fillRect(0, h * 0.62, w, 4);
+  });
+  const skirtGeo = new THREE.CylinderGeometry(R1, R0, H, 48, 1, true); skirtGeo.translate(0, Y0 + H / 2, 0);
+  const skirt = new THREE.Mesh(skirtGeo, new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.55, emissive: "#ffffff", emissiveIntensity: 0.18 }));
+  const corkMat = new THREE.MeshStandardMaterial({ color: "#fbfbf8", roughness: 0.45, emissive: "#ffffff", emissiveIntensity: 0.12 });
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.21, 32, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), corkMat);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.1, 32), corkMat); neck.position.y = 0.05;
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.215, 0.07, 32, 1, true), new THREE.MeshStandardMaterial({ color: "#e8404f", roughness: 0.4, side: THREE.DoubleSide }));
+  band.position.y = 0.06;
+  g.add(skirt, dome, neck, band);
+  return g;
+}
+
+// 경기용: 코르크가 +z(날아가는 방향)를 향하도록 눕힌다
 function makeShuttle() {
   const g = new THREE.Group();
-  const S = 2.3;
-  const cork = new THREE.Mesh(new THREE.SphereGeometry(0.028 * S, 20, 14), new THREE.MeshStandardMaterial({ color: "#fafafa", roughness: 0.5, emissive: "#ffffff", emissiveIntensity: 0.15 }));
-  const band = new THREE.Mesh(new THREE.TorusGeometry(0.027 * S, 0.006 * S, 8, 24), new THREE.MeshStandardMaterial({ color: "#e8404f" }));
-  band.position.z = -0.012 * S;
-  const featherTex = canvasTex(256, 64, (c, w, h) => {
-    c.clearRect(0, 0, w, h);
-    for (let i = 0; i < 16; i++) { const x = (i / 16) * w; const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "rgba(255,255,255,.98)"); gr.addColorStop(1, "rgba(235,238,250,.9)"); c.fillStyle = gr; c.beginPath(); c.moveTo(x + 2, h); c.lineTo(x + w / 32, 0); c.lineTo(x + w / 16 - 2, h); c.fill(); c.fillStyle = "rgba(160,170,200,.8)"; c.fillRect(x + w / 32 - 1, 0, 2, h); }
-  });
-  const skirtGeo = new THREE.CylinderGeometry(0.065 * S, 0.025 * S, 0.075 * S, 24, 1, true);
-  skirtGeo.rotateX(Math.PI / 2); skirtGeo.translate(0, 0, -0.06 * S);
-  const skirt = new THREE.Mesh(skirtGeo, new THREE.MeshStandardMaterial({ map: featherTex, transparent: true, alphaTest: 0.25, side: THREE.DoubleSide, roughness: 0.6, emissive: "#ffffff", emissiveIntensity: 0.12 }));
+  const body = shuttleBody(); body.scale.setScalar(0.3); body.rotation.x = -Math.PI / 2;
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: "#ffe6a0", transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
   glow.scale.set(0.42, 0.42, 1);
-  g.add(cork, band, skirt, glow);
+  g.add(body, glow);
   g.userData.glow = glow;
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   return g;
@@ -933,4 +956,4 @@ const GradeShader = {
     }`,
 };
 
-export { makeShuttle, makeRacket, makePlayer, animPlayer, samplePose, OPP, REACT, IDLE, loadHuman, rigHuman };
+export { makeShuttle, shuttleBody, makeRacket, makePlayer, animPlayer, samplePose, OPP, REACT, IDLE, loadHuman, rigHuman };

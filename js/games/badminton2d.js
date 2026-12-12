@@ -2,11 +2,11 @@
 import { pickDeck } from "../data/poly.js";
 import { el, $, shuffle, sfx, buzz, pop, fitCanvas, richSentence, RULE, clamp, lerp, ease, gnow, gclock, qid } from "../util.js";
 
-const WIN = 11;
+const WIN = 7;
 
 export function start(root, api) {
   root.innerHTML = "";
-  const { words, deck } = pickDeck(5); // 한 판에 다의어 5개, 단어가 고르게 돌아가며 출제
+  const { words, deck } = pickDeck(13); // 한 판에 서로 다른 다의어 13개, 단어마다 한 문제
   let di = 0;
 
   const wrap = el("div", { class: "g-bad" });
@@ -15,17 +15,16 @@ export function start(root, api) {
     el("button", { class: "hud-x", "aria-label": "그만하기", onclick: () => api.quit() }, "✕"),
     el("div", { class: "bd-board" },
       el("div", { class: "side me" }, el("small", {}, "나"), el("b", { id: "bd-me" }, "0")),
-      el("div", { class: "vs" }, "11점 선승"),
+      el("div", { class: "vs" }, "7점 선승"),
       el("div", { class: "side op" }, el("b", { id: "bd-op" }, "0"), el("small", {}, "상대"))),
     el("div", { class: "hud-score" }, el("small", {}, "SCORE"), el("b", { id: "bd-score" }, "0")));
-  const chips = el("div", { class: "bd-words" }, ...words.map((w) => el("span", {}, w.w)));
   const banner = el("div", { class: "bd-banner", id: "bd-banner" });
   const panel = el("div", { class: "bd-panel", id: "bd-panel" },
     el("div", { class: "bd-timer" }, el("i", { id: "bd-bar" })),
     el("div", { class: "bd-sent", id: "bd-sent" }),
     el("div", { class: "bd-q", id: "bd-q" }),
     el("div", { class: "bd-opts", id: "bd-opts" }));
-  wrap.append(cv, hud, chips, banner, panel);
+  wrap.append(cv, hud, banner, panel);
   root.append(wrap);
 
   let G = fitCanvas(cv);
@@ -69,7 +68,7 @@ export function start(root, api) {
 
   function slowmo() {
     sh.mode = "slow"; phase = "ask"; slowStart = gnow();
-    limit = Math.max(20, 23 - me * 0.3);
+    limit = Math.max(20, 23 - me * 0.5);
     sfx.slow(); buzz(15);
     $("#bd-sent").innerHTML = richSentence(q.s);
     $("#bd-q").innerHTML = `여기서 <b>${q.w.w}</b>의 뜻은?`;

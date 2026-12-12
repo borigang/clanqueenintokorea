@@ -1,35 +1,6 @@
 // 첫 화면 3D 장면: 세 게임의 상징(톱니·셔틀콕·도장)이 떠다니는 무대
-import { THREE, V3, makeRenderer, studioEnv, applyHDR, makeComposer, gearGeometry, MAT, makeStamp, glowTex, disposeScene, perfGuard, canvasTex } from "./gfx.js";
-import { makeRacket } from "./games/badminton.js";
-
-// 첫 화면용 셔틀콕: 코르크가 아래, 깃털이 위로 펼쳐진 모양 (높이 약 1.3)
-function heroShuttle() {
-  const g = new THREE.Group();
-  const N = 16, R0 = 0.2, R1 = 0.5, H = 0.8, Y0 = 0.08;
-  // 깃털: 위쪽이 둥근 물결 모양으로 끝나는 치마
-  const tex = canvasTex(512, 256, (c, w, h) => {
-    c.clearRect(0, 0, w, h);
-    const fw = w / N;
-    for (let i = 0; i < N; i++) {
-      const x = i * fw, cx = x + fw / 2;
-      const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "#ffffff"); gr.addColorStop(0.75, "#f1f3fa"); gr.addColorStop(1, "#d9deec");
-      c.fillStyle = gr; c.beginPath(); c.moveTo(x, h); c.lineTo(x, h * 0.28); c.quadraticCurveTo(x, 4, cx, 4); c.quadraticCurveTo(x + fw, 4, x + fw, h * 0.28); c.lineTo(x + fw, h); c.closePath(); c.fill();
-      c.strokeStyle = "rgba(140,150,180,.55)"; c.lineWidth = 1; c.beginPath(); c.moveTo(x + 0.5, h); c.lineTo(x + 0.5, h * 0.3); c.stroke();
-      c.strokeStyle = "rgba(150,160,190,.9)"; c.lineWidth = 3; c.beginPath(); c.moveTo(cx, h); c.lineTo(cx, 18); c.stroke();
-    }
-    c.fillStyle = "rgba(60,70,110,.5)"; c.fillRect(0, h * 0.46, w, 4); c.fillRect(0, h * 0.62, w, 4);
-  });
-  const skirtGeo = new THREE.CylinderGeometry(R1, R0, H, 48, 1, true); skirtGeo.translate(0, Y0 + H / 2, 0);
-  const skirt = new THREE.Mesh(skirtGeo, new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.55, emissive: "#ffffff", emissiveIntensity: 0.18 }));
-  // 코르크: 아래는 둥글고 위는 평평
-  const corkMat = new THREE.MeshStandardMaterial({ color: "#fbfbf8", roughness: 0.45, emissive: "#ffffff", emissiveIntensity: 0.12 });
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.21, 32, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), corkMat);
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.1, 32), corkMat); neck.position.y = 0.05;
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.215, 0.07, 32, 1, true), new THREE.MeshStandardMaterial({ color: "#e8404f", roughness: 0.4, side: THREE.DoubleSide }));
-  band.position.y = 0.06;
-  g.add(skirt, dome, neck, band);
-  return g;
-}
+import { THREE, V3, makeRenderer, studioEnv, applyHDR, makeComposer, gearGeometry, MAT, makeStamp, glowTex, disposeScene, perfGuard } from "./gfx.js";
+import { makeRacket, shuttleBody } from "./games/badminton.js";
 
 export function mountHero(host) {
   const cv = document.createElement("canvas");
@@ -61,7 +32,7 @@ export function mountHero(host) {
   scene.add(gear);
 
   // 셔틀콕 + 라켓 (중급)
-  const shuttle = new THREE.Group(); const sc = heroShuttle(); shuttle.add(sc); shuttle.position.set(0.05, 0.95, 0.6); scene.add(shuttle);
+  const shuttle = new THREE.Group(); const sc = shuttleBody(); shuttle.add(sc); shuttle.position.set(0.05, 0.95, 0.6); scene.add(shuttle);
   const racket = makeRacket("#ffc93c"); racket.scale.setScalar(3.4); racket.position.set(1.0, -0.95, -0.6); racket.rotation.set(0.2, 0.45, 0.55); scene.add(racket);
 
   // 도장 (고급)
