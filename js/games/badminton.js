@@ -6,9 +6,9 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { POLY } from "../data/poly.js";
+import { pickDeck } from "../data/poly.js";
 import { ASSET, applyHDR, msaaTarget, makeRenderer, perfGuard, isLow, shadowSize } from "../gfx.js";
-import { el, $, shuffle, sfx, buzz, pop, richSentence, RULE, clamp, lerp, ease } from "../util.js";
+import { el, $, shuffle, sfx, buzz, pop, richSentence, RULE, clamp, lerp, ease, gnow, gclock, qid } from "../util.js";
 
 const WIN = 11;
 const HALL_ROT = 0;
@@ -17,8 +17,7 @@ const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
 export function start(root, api) {
   root.innerHTML = "";
-  const words = shuffle(POLY).slice(0, 3);
-  const deck = shuffle(words.flatMap((w) => w.s.map(([s, mi]) => ({ w, s, mi }))));
+  const { words, deck } = pickDeck(5); // 한 판에 다의어 5개, 단어가 고르게 돌아가며 출제
   let di = 0;
 
   // ── DOM (HUD · 문제 패널) ──
@@ -112,8 +111,8 @@ export function start(root, api) {
 
   // ── 게임 상태 ──
   let me = 0, op = 0, score = 0, answered = 0, correct = 0, alive = true, raf = 0, streak = 0, rallies = 0;
-  const wrongs = [];
-  const t0 = performance.now();
+  const wrongs = [], log = [];
+  const t0 = gnow();
   const sh = { t: 0, mode: "idle", from: null, to: null, peak: 2, dur: 1, fz: 0.7, landed: true };
   let slowStart = 0, limit = 23, q = null, phase = "idle", inc = OPP.clear;
   let slowAmt = 0, flash = 0, red = 0, shakeT = 0, timeScale = 1, fovKick = 0;
@@ -210,7 +209,7 @@ export function start(root, api) {
   }
 
   function slowmo() {
-    sh.mode = "slow"; phase = "ask"; slowStart = performance.now();
+    sh.mode = "slow"; phase = "ask"; slowStart = gnow();
     limit = Math.max(20, 23 - me * 0.3);
     sfx.slow(); buzz(15);
     $("#bd-sent").innerHTML = richSentence(q.s);
@@ -230,12 +229,12 @@ export function start(root, api) {
     if (phase !== "ask") return;
     phase = "resolve"; answered++;
     slowTag.classList.remove("show");
-    const left = Math.max(0, limit - (performance.now() - slowStart) / 1000);
+    const left = Math.max(0, limit - (gnow() - slowStart) / 1000);
     const btns = [...$("#bd-opts").children];
     btns.forEach((b) => (b.disabled = true));
     const okBtn = btns.find((b) => b.textContent === q.w.m[q.mi]);
     if (i === q.mi) {
-      correct++; streak++;
+      correct++; streak++; log.push({ id: qid(q.s), ok: 1 });
       const gain = RULE.correct + Math.ceil(left) * RULE.perSec;
       score += gain; $("#bd-score").textContent = score;
       btn.classList.add("ok");
@@ -247,7 +246,7 @@ export function start(root, api) {
       streak = 0;
       if (btn) btn.classList.add("no");
       okBtn?.classList.add("ok");
-      wrongs.push({ head: q.w.w, q: q.s, a: q.w.m[q.mi], mine: btn ? q.w.m[i] : "시간 초과", e: `${q.w.w}: ${q.w.m.join(" / ")}` });
+      wrongs.push({ head: q.w.w, q: q.s, a: q.w.m[q.mi], mine: btn ? q.w.m[i] : "시간 초과", e: `${q.w.w}: ${q.w.m.join(" / ")}` }); log.push({ id: qid(q.s), ok: 0 });
       sfx.whoosh(); buzz([50, 30, 80]);
       const here = shuttle.position.clone();
       sh.from = here; sh.t = 0; sh.dur = 0.5; sh.mode = "miss"; sh.landed = false;
@@ -300,13 +299,15 @@ export function start(root, api) {
     if (won) { score += RULE.clear; sfx.win(); showBanner("승리", "good"); crowdCheer = 4; confetti = true; }
     else { sfx.lose(); showBanner("패배", "bad"); O.cheer = 2; }
     $("#bd-score").textContent = score;
-    setTimeout(() => { alive = false; api.finish({ stage: "bad", score, correct, total: answered, timeMs: performance.now() - t0, cleared: won, wrongs, extra: `${me} : ${op} ${won ? "승리" : "패배"}`, words: words.map((w) => w.w) }); }, 1900);
+    setTimeout(() => { alive = false; api.finish({ stage: "bad", score, correct, total: answered, timeMs: gnow() - t0, cleared: won, wrongs, log, extra: `${me} : ${op} ${won ? "승리" : "패배"}`, words: words.map((w) => w.w) }); }, 1900);
   }
 
   // ── 루프 ──
-  let last = performance.now(), T = 0;
+  let last = gnow(), T = 0;
   const tmpV = new THREE.Vector3();
   function frame(now) {
+    now = gnow();
+    if (gclock.paused) { raf = requestAnimationFrame(frame); return; }
     if (!alive) return;
     const raw = Math.min(0.05, (now - last) / 1000); last = now;
     // 히트스톱(타격 순간 찰나의 멈춤) + 결정타 착지 슬로우

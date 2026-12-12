@@ -1,6 +1,6 @@
 // 🟢 초급 · 시간을 맞추는 시계공
 import { TENSE, TENSE_BOSS, POINTS } from "../data/tense.js";
-import { el, $, shuffle, sfx, buzz, pop, shake, fitCanvas, richSentence, RULE, clamp, ease, lerp } from "../util.js";
+import { el, $, shuffle, sfx, buzz, pop, shake, fitCanvas, richSentence, RULE, clamp, ease, lerp, gnow, gclock, qid } from "../util.js";
 
 const TIERS = [
   { n: 5, lv: [1], sec: 26, name: "기본 시계" },
@@ -32,8 +32,8 @@ export function start(root, api) {
   const used = new Set();
   const typeCnt = {};
   let solved = 0, score = 0, answered = 0, correct = 0, asked = 0;
-  const wrongs = [];
-  const t0 = performance.now();
+  const wrongs = [], log = [];
+  const t0 = gnow();
   let q = null, qStart = 0, qSec = 26, phase = "idle", raf = 0, alive = true;
 
   // 시계 연출 상태
@@ -67,7 +67,7 @@ export function start(root, api) {
       box.append(el("button", { class: "gearbtn" + (q.lv === 4 ? " long" : ""), style: { animationDelay: i * 60 + "ms" }, onclick: (e) => choose(it, e.currentTarget) },
         el("span", { class: "gi", html: gearSVG() }), el("span", { class: "gt" }, it.o)));
     });
-    phase = "ask"; qStart = performance.now(); S.frozen = 1;
+    phase = "ask"; qStart = gnow(); S.frozen = 1;
     sfx.tock();
     card.classList.remove("in"); void card.offsetWidth; card.classList.add("in");
   }
@@ -75,10 +75,10 @@ export function start(root, api) {
   function choose(it, btn) {
     if (phase !== "ask") return;
     phase = "result"; answered++;
-    const left = Math.max(0, qSec - (performance.now() - qStart) / 1000);
+    const left = Math.max(0, qSec - (gnow() - qStart) / 1000);
     $$btns().forEach((b) => (b.disabled = true));
     if (it.ok) {
-      correct++; solved++;
+      correct++; solved++; log.push({ id: qid(q.s), ok: 1 });
       const gain = RULE.correct + Math.ceil(left) * RULE.perSec;
       score += gain; $("#ck-score").textContent = score;
       btn.classList.add("ok");
@@ -96,7 +96,7 @@ export function start(root, api) {
   function wrong(btn, chosen, timeout) {
     if (btn) btn.classList.add("no");
     $$btns().forEach((b) => { if (b.querySelector(".gt").textContent === q.o[0]) b.classList.add("ok"); });
-    wrongs.push({ head: POINTS[q.p], q: q.s, a: q.o[0], mine: timeout ? "시간 초과" : chosen, e: q.e });
+    wrongs.push({ head: POINTS[q.p], q: q.s, a: q.o[0], mine: timeout ? "시간 초과" : chosen, e: q.e }); log.push({ id: qid(q.s), ok: 0 });
     sfx.clunk(); buzz([60, 40, 60]); S.jam = 1; S.shakeT = 1; S.red = 1;
     shake(wrap);
     markDot(false);
@@ -118,7 +118,7 @@ export function start(root, api) {
   const $$btns = () => [...$("#ck-opts").querySelectorAll("button")];
 
   function playFx(fx) {
-    const now = performance.now();
+    const now = gnow();
     const h0 = S.hourA, m0 = S.minA;
     const lab = $("#ck-fxl"); lab.textContent = ""; lab.className = "ck-fxlabel";
     setTimeout(() => lab.classList.remove("show"), 1400);
@@ -144,12 +144,14 @@ export function start(root, api) {
   function end(cleared) {
     if (!alive) return;
     alive = false;
-    api.finish({ stage: "clock", score, correct, total: answered, timeMs: performance.now() - t0, cleared, wrongs, extra: `${solved}/${TOTAL} 시계 수리` });
+    api.finish({ stage: "clock", score, correct, total: answered, timeMs: gnow() - t0, cleared, wrongs, log, extra: `${solved}/${TOTAL} 시계 수리` });
   }
 
   // ── 렌더 루프 ──
-  let last = performance.now();
+  let last = gnow();
   function frame(now) {
+    now = gnow();
+    if (gclock.paused) { raf = requestAnimationFrame(frame); return; }
     if (!alive) return;
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     // 타이머

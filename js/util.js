@@ -27,6 +27,18 @@ export const fmtTime = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); r
 
 // 점수 규칙 (전 단계 공통)
 export const RULE = { correct: 100, perSec: 10, clear: 500 };
+
+// 게임 시계: 일시정지된 동안은 시간이 흐르지 않음 (제한 시간·걸린 시간 모두 이 값으로 잼)
+export const gclock = {
+  paused: false, at: 0, off: 0,
+  now() { return (this.paused ? this.at : performance.now()) - this.off; },
+  pause() { if (!this.paused) { this.paused = true; this.at = performance.now(); } },
+  resume() { if (this.paused) { this.off += performance.now() - this.at; this.paused = false; } },
+};
+export const gnow = () => gclock.now();
+
+// 문제 식별자: 문장 내용으로 만든 짧은 해시 (선생님 통계에서 문제를 다시 찾을 때 씀)
+export function qid(text) { let h = 5381; for (const ch of text) h = (Math.imul(h, 33) ^ ch.codePointAt(0)) >>> 0; return h.toString(36); }
 export function gradeOf(acc) { return acc >= 0.95 ? "S" : acc >= 0.85 ? "A" : acc >= 0.7 ? "B" : "C"; }
 
 // ── 효과음 (WebAudio 합성) ──

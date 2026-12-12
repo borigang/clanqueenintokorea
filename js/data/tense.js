@@ -32,7 +32,7 @@ export const TENSE = [
   // B. 현재완료 vs 과거
   { p: "B", lv: 1, s: "I ____ my phone yesterday, so I can't text you.", o: ["lost", "have lost", "had lost", "lose"], k: "yesterday", e: "yesterday처럼 명백한 과거 시점 부사 → 단순 과거. 현재완료 불가.", fx: "past" },
   { p: "B", lv: 1, s: "She ____ in Busan since she was ten.", o: ["has lived", "lived", "lives", "had lived"], k: "since", e: "since + 과거 시점 → 과거부터 지금까지 계속: 현재완료.", fx: "perf" },
-  { p: "B", lv: 1, s: "We ____ each other for five years so far.", o: ["have known", "knew", "know", "had known"], k: "so far", e: "so far(지금까지) → 현재완료.", fx: "perf" },
+  { p: "B", lv: 1, s: "We ____ each other for five years now, and we're still best friends.", o: ["have known", "knew", "know", "had known"], k: "for five years now", e: "for + 기간 + now(지금까지 계속) → 현재완료.", fx: "perf" },
   { p: "B", lv: 1, s: "The Korean War ____ out in 1950.", o: ["broke", "has broken", "had broken", "breaks"], k: "in 1950", e: "역사적 사실·과거 연도 → 단순 과거.", fx: "past" },
   { p: "B", lv: 1, s: "Two years ago, my family ____ to a new apartment.", o: ["moved", "has moved", "had moved", "moves"], k: "ago", e: "ago는 과거 시점 → 현재완료와 함께 쓸 수 없음.", fx: "past" },
   { p: "B", lv: 2, s: "Minsu isn't here. He ____ to the library, but he'll be back soon.", o: ["has gone", "went", "had gone", "goes"], k: "isn't here", e: "has gone = 가 버려서 지금 여기 없음(결과). 현재 상황과 연결.", fx: "perf" },
@@ -53,7 +53,7 @@ export const TENSE = [
   { p: "C", lv: 1, s: "Before he joined the team, he ____ soccer for six years.", o: ["had played", "has played", "plays", "will play"], k: "Before he joined", e: "입단(과거) 이전 6년간 → 과거완료(계속).", fx: "back2" },
   { p: "C", lv: 2, s: "The ground was wet in the morning. It ____ all night.", o: ["had rained", "has rained", "rains", "would rain"], k: "was wet", e: "젖어 있던 아침(과거)보다 먼저 밤새 비 → had p.p.", fx: "back2" },
   { p: "C", lv: 2, s: "I didn't recognize her at first. She ____ a lot since high school.", o: ["had changed", "has changed", "changes", "will change"], k: "didn't recognize", e: "알아보지 못한 시점(과거)까지의 변화 → 과거완료.", fx: "back2" },
-  { p: "C", lv: 2, s: "By the time the firefighters arrived, the house ____ to the ground.", o: ["had burned", "has burned", "burns", "will burn"], k: "By the time the firefighters arrived", e: "도착(과거) 무렵 이미 다 탄 상태 → had p.p.", fx: "back2" },
+  { p: "C", lv: 2, s: "By the time the firefighters arrived, the house ____ down completely.", o: ["had burned", "has burned", "burns", "will burn"], k: "By the time the firefighters arrived", e: "도착(과거) 무렵 이미 다 탄 상태 → had p.p.", fx: "back2" },
   { p: "C", lv: 2, s: "The teacher was upset because nobody ____ the assignment.", o: ["had done", "has done", "does", "will do"], k: "was upset", e: "화가 난 것(과거)의 원인이 그 이전 → 과거완료.", fx: "back2" },
   { p: "C", lv: 2, s: "It was the first time I ____ such a beautiful sunset.", o: ["had seen", "have seen", "see", "will see"], k: "It was the first time", e: "It was the first time + 과거완료 (It is → 현재완료).", fx: "back2" },
   { p: "C", lv: 2, s: "Jane missed the train. She ____ to set her alarm the night before.", o: ["had forgotten", "has forgotten", "forgets", "will forget"], k: "the night before", e: "놓친 것(과거)보다 전날 밤 → 대과거.", fx: "back2" },

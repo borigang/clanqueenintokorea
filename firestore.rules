@@ -3,6 +3,7 @@ rules_version = '2';
 // - 누구나(익명 로그인) 반 랭킹을 읽고, 자기 기록만 쓸 수 있음
 // - 관리 링크(#manage=키)를 가진 선생님만 기록 삭제·초기화 가능
 // - 관리 키는 secret 문서에만 있고, 아무도 읽을 수 없음
+// - 학습 통계(plays)는 이름 없이 문제별 정답 여부만 담고, 선생님(관리자)만 읽을 수 있음
 service cloud.firestore {
   match /databases/{db}/documents {
     function roomPath(r) { return /databases/$(db)/documents/rooms/$(r); }
@@ -11,6 +12,14 @@ service cloud.firestore {
       return request.auth != null
         && exists(/databases/$(db)/documents/rooms/$(r)/admins/$(request.auth.uid));
     }
+    // 단계별 최고 가능 점수에 여유를 둔 상한 (초급 약 5800, 중급 약 4000, 고급 약 7150)
+    function scoreOk(d) {
+      return d.score is int && d.score >= 0
+        && ((d.stage == 'clock' && d.score <= 6500)
+         || (d.stage == 'bad' && d.score <= 4500)
+         || (d.stage == 'forge' && d.score <= 8000));
+    }
+    function accOk(d) { return d.acc is int && d.acc >= 0 && d.acc <= 100; }
 
     match /rooms/{r} {
       allow get: if true;
@@ -58,13 +67,30 @@ service cloud.firestore {
           && request.resource.data.stage in ['clock', 'bad', 'forge']
           && request.resource.data.nick is string
           && request.resource.data.nick.size() > 0
-          && request.resource.data.nick.size() <= 12
           && request.resource.data.cls is string
-          && request.resource.data.cls.matches('^1-([1-9]|1[0-5])$')
-          && request.resource.data.score is int
-          && request.resource.data.score >= 0
-          && request.resource.data.score <= 20000;
+          && request.resource.data.nick.size() <= 10
+          && request.resource.data.cls.matches('^1-([1-9]|1[01])$')
+          && scoreOk(request.resource.data)
+          && accOk(request.resource.data)
+          && request.resource.data.grade in ['S', 'A', 'B', 'C']
+          && request.resource.data.time is int
+          && request.resource.data.time >= 5
+          && request.resource.data.time <= 3600;
         allow delete: if isAdmin(r);
+      }
+
+      match /plays/{pid} {
+        allow read, delete: if isAdmin(r);
+        allow create: if request.auth != null
+          && exists(roomPath(r))
+          && request.resource.data.keys().hasOnly(['uid', 'cls', 'stage', 'score', 'acc', 'ok', 'ng', 'at'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.stage in ['clock', 'bad', 'forge']
+          && scoreOk(request.resource.data)
+          && accOk(request.resource.data)
+          && request.resource.data.ok is list && request.resource.data.ok.size() <= 60
+          && request.resource.data.ng is list && request.resource.data.ng.size() <= 60;
+        allow update: if false;
       }
     }
   }

@@ -1,7 +1,7 @@
 // 🟢 초급 · 시간을 맞추는 시계공 — 3D 스켈레톤 무브먼트
 import { THREE, V3, makeRenderer, studioEnv, applyHDR, makeComposer, canvasTex, glowTex, gearGeometry, MAT, disposeScene, perfGuard, shadowSize } from "../gfx.js";
 import { TENSE, TENSE_BOSS, POINTS } from "../data/tense.js";
-import { el, $, shuffle, sfx, buzz, pop, shake, richSentence, RULE, clamp, ease, lerp } from "../util.js";
+import { el, $, shuffle, sfx, buzz, pop, shake, richSentence, RULE, clamp, ease, lerp, gnow, gclock, qid } from "../util.js";
 
 const TIERS = [
   { n: 5, lv: [1], sec: 26, name: "기본 시계" },
@@ -72,8 +72,8 @@ export function start(root, api) {
   const used = new Set();
   const typeCnt = {};
   let solved = 0, score = 0, answered = 0, correct = 0, asked = 0, streak = 0, tierNo = -1;
-  const wrongs = [];
-  const t0 = performance.now();
+  const wrongs = [], log = [];
+  const t0 = gnow();
   let q = null, qStart = 0, qSec = 26, phase = "idle", raf = 0, alive = true;
   const S = { ring: 0, sepia: 0, tintCol: "#b9a6ff", run: 1, dir: 1, speed: 1, hourA: -Math.PI / 2 + 0.9, minA: -Math.PI / 2 + 4.1, flip: 0, quest: 0, jam: 0, shake: 0, red: 0, flash: 0, flashCol: new THREE.Color(1, 0.85, 0.5), push: 0, clear: 0, tint: 0 };
   let anim = null;
@@ -104,7 +104,7 @@ export function start(root, api) {
       box.append(el("button", { class: "gearbtn" + (q.lv === 4 ? " long" : ""), style: { animationDelay: i * 60 + "ms" }, onclick: (e) => choose(it, e.currentTarget) },
         el("span", { class: "gi", html: gearSVG() }), el("span", { class: "gt" }, it.o)));
     });
-    phase = "ask"; qStart = performance.now(); S.run = 0;
+    phase = "ask"; qStart = gnow(); S.run = 0;
     $("#ck-frozen").classList.add("show");
     sfx.tock();
     card.classList.remove("in"); void card.offsetWidth; card.classList.add("in");
@@ -115,10 +115,10 @@ export function start(root, api) {
     if (phase !== "ask") return;
     phase = "result"; answered++;
     $("#ck-frozen").classList.remove("show");
-    const left = Math.max(0, qSec - (performance.now() - qStart) / 1000);
+    const left = Math.max(0, qSec - (gnow() - qStart) / 1000);
     btns().forEach((b) => (b.disabled = true));
     if (it.ok) {
-      correct++; solved++; streak++;
+      correct++; solved++; streak++; log.push({ id: qid(q.s), ok: 1 });
       const gain = RULE.correct + Math.ceil(left) * RULE.perSec;
       score += gain; $("#ck-score").textContent = score;
       btn.classList.add("ok");
@@ -136,7 +136,7 @@ export function start(root, api) {
     $("#ck-frozen").classList.remove("show");
     if (btn) btn.classList.add("no");
     btns().forEach((b) => { if (b.querySelector(".gt").textContent === q.o[0]) b.classList.add("ok"); });
-    wrongs.push({ head: POINTS[q.p], q: q.s, a: q.o[0], mine: timeout ? "시간 초과" : chosen, e: q.e });
+    wrongs.push({ head: POINTS[q.p], q: q.s, a: q.o[0], mine: timeout ? "시간 초과" : chosen, e: q.e }); log.push({ id: qid(q.s), ok: 0 });
     sfx.clunk(); buzz([60, 40, 60]); S.jam = 1; S.shake = 1; S.red = 1;
     shake(wrap); markDot(false);
     $("#ck-sent").innerHTML = richSentence(q.s, { blank: q.o[0].split(" / "), clue: q.k });
@@ -163,7 +163,7 @@ export function start(root, api) {
     if (fx === "past") { h1 = h0 - 0.5; m1 = m0 - TAU; }
     if (fx === "back2") { h1 = h0 - 1; m1 = m0 - 2 * TAU; }
     if (fx === "gear") { h1 = h0 + 0.3; m1 = m0 + 2; S.dir = -1; }
-    anim = { fx, t0: performance.now(), d: fx === "back2" ? 1500 : 1200, h0, m0, h1, m1 };
+    anim = { fx, t0: gnow(), d: fx === "back2" ? 1500 : 1200, h0, m0, h1, m1 };
     S.flash = 0.8; S.push = 1;
     const purple = fx === "mirror" || fx === "ques";
     S.flashCol.set(purple ? "#b49cff" : fx === "gear" ? "#7fb6ff" : fx === "past" || fx === "back2" ? "#ffc58a" : "#ffd98a");
@@ -191,7 +191,7 @@ export function start(root, api) {
     $("#ck-sent").innerHTML = '<div class="clear-msg">모든 시계가 <b>정각</b>을 울립니다</div>';
     $("#ck-tag").innerHTML = '<span class="pt">CLEAR</span>';
     score += RULE.clear; $("#ck-score").textContent = score;
-    anim = { fx: "now", t0: performance.now(), d: 1400, h0: S.hourA, m0: S.minA, h1: S.hourA + (((-Math.PI / 2 - S.hourA) % TAU) + TAU) % TAU, m1: S.minA + (((-Math.PI / 2 - S.minA) % TAU) + TAU) % TAU + 2 * TAU };
+    anim = { fx: "now", t0: gnow(), d: 1400, h0: S.hourA, m0: S.minA, h1: S.hourA + (((-Math.PI / 2 - S.hourA) % TAU) + TAU) % TAU, m1: S.minA + (((-Math.PI / 2 - S.minA) % TAU) + TAU) % TAU + 2 * TAU };
     for (let i = 0; i < 4; i++) setTimeout(() => M.burst(i % 2 ? "#ffffff" : "#ffd98a", 70), i * 350);
     setTimeout(() => end(true), 2800);
   }
@@ -199,13 +199,15 @@ export function start(root, api) {
   function end(cleared) {
     if (!alive) return;
     alive = false;
-    api.finish({ stage: "clock", score, correct, total: answered, timeMs: performance.now() - t0, cleared, wrongs, extra: `${solved}/${TOTAL} 시계 수리` });
+    api.finish({ stage: "clock", score, correct, total: answered, timeMs: gnow() - t0, cleared, wrongs, log, extra: `${solved}/${TOTAL} 시계 수리` });
   }
 
   // ── 루프 ──
-  let last = performance.now(), T = 0, lastSec = -1;
+  let last = gnow(), T = 0, lastSec = -1;
   const look = V3(0, 0, 0.1);
   function frame(now) {
+    now = gnow();
+    if (gclock.paused) { raf = requestAnimationFrame(frame); return; }
     if (!alive) return;
     const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt;
     let frac = 1;

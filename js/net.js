@@ -146,3 +146,45 @@ export async function resetScores(ids) {
 }
 
 export const canManage = () => (net.mode === "cloud" ? net.isAdmin : true);
+
+// ── 학습 기록 (선생님 통계용) ──
+// 한 판이 끝날 때마다 맞힌 문제·틀린 문제의 id만 저장 (이름은 저장하지 않음)
+const PKEY = (roomId) => `vl.plays.${roomId || "local"}`;
+const readPlays = (roomId) => { try { return JSON.parse(localStorage.getItem(PKEY(roomId))) || []; } catch { return []; } };
+export async function logPlay(r) {
+  const log = r.log || [];
+  const rec = {
+    uid: net.uid, cls: r.cls || "", stage: r.stage, score: Math.round(r.score), acc: Math.round(r.acc * 100),
+    ok: log.filter((x) => x.ok).map((x) => x.id).slice(0, 60), ng: log.filter((x) => !x.ok).map((x) => x.id).slice(0, 60), at: Date.now(),
+  };
+  if (net.mode === "cloud" && net.roomId) {
+    const { fs, db } = fb;
+    await fs.addDoc(fs.collection(db, "rooms", net.roomId, "plays"), rec);
+    return;
+  }
+  const list = readPlays(net.roomId); list.push(rec);
+  localStorage.setItem(PKEY(net.roomId), JSON.stringify(list.slice(-500)));
+}
+// 반 하나의 학습 기록 전체 (클라우드에서는 관리자만 읽을 수 있음)
+export async function fetchPlays(roomId) {
+  if (net.mode === "cloud" && roomId) {
+    const { fs, db } = fb;
+    const snap = await fs.getDocs(fs.collection(db, "rooms", roomId, "plays"));
+    return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  }
+  return readPlays(roomId);
+}
+export async function resetPlays(roomId) {
+  if (net.mode === "cloud" && roomId) {
+    const { fs, db } = fb;
+    const snap = await fs.getDocs(fs.collection(db, "rooms", roomId, "plays"));
+    const ids = snap.docs.map((d) => d.id);
+    for (let i = 0; i < ids.length; i += 400) {
+      const b = fs.writeBatch(db);
+      ids.slice(i, i + 400).forEach((id) => b.delete(fs.doc(db, "rooms", roomId, "plays", id)));
+      await b.commit();
+    }
+    return;
+  }
+  localStorage.removeItem(PKEY(roomId));
+}

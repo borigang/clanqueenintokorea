@@ -1,4 +1,4 @@
-// 🟡 중급 · 다의어 배드민턴 — 고등 다의어 36개 × 뜻 3개 × 문장 4개
+// 🟡 중급 · 다의어 배드민턴 — 고등 다의어 48개 × 뜻 3개 × 문장 4개
 // s: [문장([ ]가 강조 단어), 뜻 번호]
 export const POLY = [
   { w: "assume", m: ["가정하다", "(책임·역할을) 맡다", "(태도·모습을) 띠다"], s: [
@@ -505,4 +505,192 @@ export const POLY = [
     ["The company has taken a strong [stand] on protecting the environment.", 2],
     ["Many students took a [stand] against bullying.", 2],
   ]},
+  { w: "mean", m: ["의미하다", "비열한 · 심술궂은", "평균"], s: [
+    ["What does this word [mean] in this sentence?", 0],
+    ["A red light [means] that you must stop.", 0],
+    ["Being busy doesn't always [mean] being productive.", 0],
+    ["Her silence [meant] that she disagreed.", 0],
+    ["It was [mean] of him to laugh at her mistake.", 1],
+    ["Don't be so [mean] to your little sister.", 1],
+    ["The [mean] old man shouted at the children for no reason.", 1],
+    ["Some kids made [mean] comments about his clothes.", 1],
+    ["The [mean] of 4, 6, and 8 is 6.", 2],
+    ["Calculate the [mean] of these ten test scores.", 2],
+    ["The [mean] temperature in July is about 25°C.", 2],
+    ["Our class [mean] was higher than the school's.", 2],
+  ]},
+  { w: "current", m: ["현재의", "(물·공기의) 흐름 · 해류", "전류"], s: [
+    ["Who is the [current] president of the club?", 0],
+    ["The [current] system is too slow, so we need a new one.", 0],
+    ["She is happy with her [current] job.", 0],
+    ["We discuss [current] events in social studies class.", 0],
+    ["The strong [current] carried the boat out to sea.", 1],
+    ["Swimming against the [current] is exhausting.", 1],
+    ["Ocean [currents] affect the climate of nearby land.", 1],
+    ["Warm air [currents] help eagles glide for hours.", 1],
+    ["An electric [current] flows through the wire.", 2],
+    ["Turn off the power so that no [current] reaches the switch.", 2],
+    ["Even a weak [current] can be dangerous to the heart.", 2],
+    ["Copper wires carry [current] from the power plant to our homes.", 2],
+  ]},
+  { w: "leave", m: ["떠나다", "남기다 · (그대로) 두다", "휴가 (병가·출산 휴가 등)"], s: [
+    ["The train [leaves] at seven o'clock.", 0],
+    ["She [left] Korea to study in France.", 0],
+    ["Please turn off the lights when you [leave].", 0],
+    ["He [left] home at the age of eighteen.", 0],
+    ["Don't [leave] your bag on the bus.", 1],
+    ["She [left] a note on the fridge for her mom.", 1],
+    ["[Leave] the door open, please.", 1],
+    ["The storm [left] many people homeless.", 1],
+    ["She is on maternity [leave] until March.", 2],
+    ["He took two weeks of sick [leave] after the surgery.", 2],
+    ["Soldiers get a few days of [leave] every few months.", 2],
+    ["Employees are entitled to fifteen days of paid [leave].", 2],
+  ]},
+  { w: "rest", m: ["휴식 · 쉬다", "나머지", "(~에) 달려 있다 (rest on/with)"], s: [
+    ["You should [rest] for a few days after the surgery.", 0],
+    ["Let's take a short [rest] before we continue.", 0],
+    ["The doctor told him to get plenty of [rest].", 0],
+    ["The players [rested] in the shade during the break.", 0],
+    ["I'll finish the [rest] of my homework tomorrow.", 1],
+    ["She ate half the pizza and saved the [rest] for later.", 1],
+    ["Two students passed, and the [rest] failed.", 1],
+    ["He spent the [rest] of his life in a small village.", 1],
+    ["The final decision [rests] with the principal.", 2],
+    ["The success of the plan [rests] on everyone's cooperation.", 2],
+    ["All our hopes now [rest] on the new medicine.", 2],
+    ["Responsibility for a child's safety [rests] with the parents.", 2],
+  ]},
+  { w: "article", m: ["(신문·잡지의) 기사", "물품 · 물건", "(법·계약의) 조항"], s: [
+    ["I read an interesting [article] about space travel.", 0],
+    ["Her [article] was published in a science magazine.", 0],
+    ["The newspaper ran an [article] on school violence.", 0],
+    ["Please summarize the [article] in three sentences.", 0],
+    ["Each [article] of clothing costs 10,000 won.", 1],
+    ["Passengers may not carry sharp [articles] on board.", 1],
+    ["The store sells household [articles] like soap and towels.", 1],
+    ["Several valuable [articles] were stolen from the museum.", 1],
+    ["[Article] 10 of the Constitution protects human dignity.", 2],
+    ["The second [article] of the treaty bans nuclear testing.", 2],
+    ["Under [Article] 3 of the contract, payment is due every month.", 2],
+    ["Critics say the new law violates [Article] 21 on freedom of speech.", 2],
+  ]},
+  { w: "degree", m: ["정도", "(온도·각도의) 도", "학위"], s: [
+    ["I agree with you to some [degree].", 0],
+    ["Students showed different [degrees] of interest in the topic.", 0],
+    ["The plan was successful to a large [degree].", 0],
+    ["There is a high [degree] of risk in extreme sports.", 0],
+    ["Water freezes at zero [degrees] Celsius.", 1],
+    ["It was 35 [degrees] in Daegu yesterday.", 1],
+    ["A right angle measures 90 [degrees].", 1],
+    ["The temperature dropped by ten [degrees] overnight.", 1],
+    ["She has a [degree] in computer science.", 2],
+    ["He earned a master's [degree] in economics.", 2],
+    ["Many jobs require a college [degree].", 2],
+    ["It took her six years to finish her doctoral [degree].", 2],
+  ]},
+  { w: "fair", m: ["공정한", "박람회", "(피부가) 흰 · (머리가) 금발의"], s: [
+    ["It's not [fair] that only some students get extra time.", 0],
+    ["The referee made a [fair] decision.", 0],
+    ["Everyone deserves a [fair] trial.", 0],
+    ["Farmers want a [fair] price for their crops.", 0],
+    ["Our school held a science [fair] last week.", 1],
+    ["Thousands of visitors came to the book [fair].", 1],
+    ["She found a part-time job at the career [fair].", 1],
+    ["The town [fair] has rides, games, and food stalls.", 1],
+    ["She has [fair] skin that burns easily in the sun.", 2],
+    ["The baby had [fair] hair and blue eyes.", 2],
+    ["People with [fair] skin should always wear sunscreen.", 2],
+    ["His [fair] hair turned darker as he grew up.", 2],
+  ]},
+  { w: "matter", m: ["문제 · 일", "중요하다", "물질"], s: [
+    ["This is a [matter] of life and death.", 0],
+    ["We discussed the [matter] at the meeting.", 0],
+    ["It's only a [matter] of time before he finds out.", 0],
+    ["For many people, money is a private [matter].", 0],
+    ["It doesn't [matter] what other people think.", 1],
+    ["Every vote [matters] in a close election.", 1],
+    ["Does it [matter] if I'm a few minutes late?", 1],
+    ["What [matters] most is that you tried your best.", 1],
+    ["All [matter] is made up of atoms.", 2],
+    ["Worms turn dead organic [matter] into rich soil.", 2],
+    ["Scientists are still searching for dark [matter] in space.", 2],
+    ["[Matter] can exist as a solid, a liquid, or a gas.", 2],
+  ]},
+  { w: "state", m: ["상태", "(미국 등의) 주 · 국가", "진술하다 · 명시하다"], s: [
+    ["The old house was in a terrible [state].", 0],
+    ["Water in a solid [state] is called ice.", 0],
+    ["She was in a [state] of shock after the accident.", 0],
+    ["The patient's mental [state] improved slowly.", 0],
+    ["California is the most populous [state] in the US.", 1],
+    ["Each [state] in America has its own laws.", 1],
+    ["The [state] provides free education for all children.", 1],
+    ["Texas is a large [state] in the southern United States.", 1],
+    ["Please [state] your name and address.", 2],
+    ["The report clearly [states] that the drug is safe.", 2],
+    ["He [stated] that he had nothing to do with the crime.", 2],
+    ["The witness calmly [stated] the facts in court.", 2],
+  ]},
+  { w: "content", m: ["내용 · 내용물", "만족한", "함유량"], s: [
+    ["The [contents] of the box spilled onto the floor.", 0],
+    ["Parents should check the [content] of the games their kids play.", 0],
+    ["The website has a lot of educational [content].", 0],
+    ["The police examined the [contents] of his bag.", 0],
+    ["She was [content] with a simple life in the countryside.", 1],
+    ["He seemed [content] to sit and watch the waves.", 1],
+    ["Never be [content] with second best.", 1],
+    ["The cat looked [content] sleeping in the sun.", 1],
+    ["This drink has a high sugar [content].", 2],
+    ["Check the fat [content] on the food label.", 2],
+    ["The soil's water [content] was very low after the drought.", 2],
+    ["Oranges are known for their high vitamin C [content].", 2],
+  ]},
+  { w: "feature", m: ["특징 · 특색", "(신문·잡지의) 특집 기사", "주연으로 하다 · 특별히 포함하다"], s: [
+    ["The camera is one of the phone's best [features].", 0],
+    ["Large eyes are a common [feature] of owls.", 0],
+    ["Her most striking [feature] is her bright smile.", 0],
+    ["Hot springs are a special [feature] of this region.", 0],
+    ["The magazine ran a [feature] on young business owners.", 1],
+    ["Today's newspaper has a long [feature] about climate refugees.", 1],
+    ["She wrote a [feature] on the history of K-pop for the school paper.", 1],
+    ["The Sunday paper includes a travel [feature] every week.", 1],
+    ["The movie [features] a famous Korean actor.", 2],
+    ["The concert will [feature] songs from the 1980s.", 2],
+    ["This year's festival [features] artists from twenty countries.", 2],
+    ["The new album [features] several guest singers.", 2],
+  ]},
+  { w: "tip", m: ["끝 · 끝부분", "팁 · 봉사료", "조언 · 비결"], s: [
+    ["The word is on the [tip] of my tongue.", 0],
+    ["She touched the water with the [tip] of her finger.", 0],
+    ["The southern [tip] of the island is very windy.", 0],
+    ["The [tip] of my pencil broke during the test.", 0],
+    ["In Korea, people don't usually leave a [tip] at restaurants.", 1],
+    ["He gave the taxi driver a generous [tip].", 1],
+    ["Waiters in the US depend on [tips] for much of their income.", 1],
+    ["Is the [tip] included in the bill?", 1],
+    ["Here are some [tips] for writing a good essay.", 2],
+    ["She gave me a useful [tip] on saving money.", 2],
+    ["Do you have any [tips] for staying calm before an exam?", 2],
+    ["The coach shared a few [tips] on improving my serve.", 2],
+  ]},
 ];
+
+// 한 판에 쓸 단어 n개를 고르고, 단어가 고르게 돌아가며 나오도록 문장 순서를 정함
+// (같은 단어 안에서는 뜻이 번갈아 나오게 섞음)
+export function pickDeck(n = 5) {
+  const mix = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const words = mix(POLY).slice(0, n);
+  const queues = words.map((w) => {
+    const byMeaning = w.m.map((_, mi) => mix(w.s.filter(([, k]) => k === mi)));
+    const order = []; for (let r = 0; r < 4; r++) mix(byMeaning).forEach((g) => g[r] && order.push(g[r]));
+    return order.map(([s, mi]) => ({ w, s, mi }));
+  });
+  const deck = [];
+  let prev = null;
+  for (let r = 0; r < 12; r++) {
+    let round = mix(queues);
+    if (round.length > 1 && round[0][0]?.w === prev) round.push(round.shift());
+    round.forEach((q) => { if (q[r]) { deck.push(q[r]); prev = q[r].w; } });
+  }
+  return { words, deck };
+}

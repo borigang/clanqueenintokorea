@@ -1,6 +1,6 @@
 // 🔴 고급 · 거짓 단어 감별소
 import { PASSAGES } from "../data/forgery.js";
-import { el, $, esc, shuffle, sfx, buzz, pop, shake, RULE, clamp } from "../util.js";
+import { el, $, esc, shuffle, sfx, buzz, pop, shake, RULE, clamp, gnow, gclock, qid } from "../util.js";
 
 const PLAN = [
   { u: 4, f: 1, sec: 75 }, { u: 4, f: 1, sec: 75 }, { u: 4, f: 1, sec: 75 },
@@ -37,8 +37,9 @@ export function start(root, api) {
   } catch (e) {}
 
   let idx = -1, score = 0, attempts = 0, correct = 0, alive = true, raf = 0;
-  const wrongs = [];
-  const t0 = performance.now();
+  const wrongs = [], log = [];
+  const fid = (c) => qid(c.o + "|" + c.f);
+  const t0 = gnow();
   let P = null; // 현재 지문 상태
 
   function load() {
@@ -49,7 +50,7 @@ export function start(root, api) {
     const shown = plan.u === 5 ? all : shuffle(all).slice(0, 4).sort();
     const nF = plan.f === -1 ? (Math.random() < 0.5 ? 1 : 2) : plan.f;
     const forged = new Set(shuffle(shown).slice(0, nF));
-    P = { plan, src, shown, forged, found: new Set(), done: new Set(), endAt: performance.now() + plan.sec * 1000, sec: plan.sec, state: "hunt", restoring: null, penalty: 0 };
+    P = { plan, src, shown, forged, found: new Set(), done: new Set(), endAt: gnow() + plan.sec * 1000, sec: plan.sec, state: "hunt", restoring: null, penalty: 0 };
     $("#fg-n").textContent = idx + 1;
     $("#fg-head").innerHTML = `<div class="fg-no">감정 의뢰서 No.${String(idx + 1).padStart(2, "0")} <span>${esc(src.t)}</span></div>
       <div class="fg-ins">${plan.boss ? "<b>BOSS</b> 거짓 단어가 1개 또는 2개 있습니다. 다 찾았으면 감정 종료를 누르세요." : "다음 글의 밑줄 친 부분 중, 문맥상 낱말의 쓰임이 <b>적절하지 않은</b> 것을 찾아 거짓 도장을 찍으세요."}</div>`;
@@ -141,6 +142,7 @@ export function start(root, api) {
     const i = P.restoring, c = P.src.c[i];
     attempts++;
     [...$("#fg-sheet").querySelectorAll(".rbtn")].forEach((b) => { b.disabled = true; if (b.textContent === c.o) b.classList.add("ok"); });
+    log.push({ id: fid(c), ok: w === c.o ? 1 : 0 });
     if (w === c.o) {
       correct++;
       score += RULE.correct; upd(); sfx.good(); buzz(20);
@@ -185,7 +187,7 @@ export function start(root, api) {
   }
 
   function passageBonus() {
-    const left = Math.max(0, Math.ceil((P.endAt - performance.now()) / 1000));
+    const left = Math.max(0, Math.ceil((P.endAt - gnow()) / 1000));
     const b = left * RULE.perSec;
     score += b; upd();
     if (b) pop(`시간 보너스 +${b}`, innerWidth / 2, innerHeight * 0.3, "gold");
@@ -205,7 +207,7 @@ export function start(root, api) {
     missed.forEach((i) => {
       if (!P.found.has(i)) attempts += 2; else attempts += 1;
       const c = P.src.c[i];
-      wrongs.push({ head: `${P.src.t} 지문`, q: sentenceOf(i, c.f), a: `${c.f} 대신 ${c.o}`, mine: early ? "놓침" : "시간 초과", e: c.e });
+      wrongs.push({ head: `${P.src.t} 지문`, q: sentenceOf(i, c.f), a: `${c.f} 대신 ${c.o}`, mine: early ? "놓침" : "시간 초과", e: c.e }); log.push({ id: fid(c), ok: 0 });
     });
     sfx.bad(); buzz([80, 40, 80]); desk?.pulse("#ff3b3b");
     render(true);
@@ -232,11 +234,13 @@ export function start(root, api) {
     score += RULE.clear; upd();
     alive = false;
     sfx.win();
-    api.finish({ stage: "forge", score, correct, total: attempts, timeMs: performance.now() - t0, cleared: true, wrongs, extra: `${PLAN.length}개 지문 감정 완료` });
+    api.finish({ stage: "forge", score, correct, total: attempts, timeMs: gnow() - t0, cleared: true, wrongs, log, extra: `${PLAN.length}개 지문 감정 완료` });
   }
 
   let lastSec = -1;
   function frame(now) {
+    now = gnow();
+    if (gclock.paused) { raf = requestAnimationFrame(frame); return; }
     if (!alive) return;
     if (P && (P.state === "hunt" || P.state === "restore" || P.state === "stamping")) {
       const left = (P.endAt - now) / 1000;
@@ -245,7 +249,7 @@ export function start(root, api) {
       const s = Math.max(0, Math.ceil(left));
       if (s !== lastSec) { $("#fg-sec").textContent = s; if (s <= 5 && s > 0) sfx.warn(); lastSec = s; }
       if (left <= 0) {
-        if (P.state === "restore") { const i = P.restoring; P.done.add(i); attempts++; const c = P.src.c[i]; wrongs.push({ head: `${P.src.t} 지문 복원`, q: sentenceOf(i, c.o), a: c.o, mine: "시간 초과", e: c.e }); }
+        if (P.state === "restore") { const i = P.restoring; P.done.add(i); attempts++; const c = P.src.c[i]; log.push({ id: fid(c), ok: 0 }); wrongs.push({ head: `${P.src.t} 지문 복원`, q: sentenceOf(i, c.o), a: c.o, mine: "시간 초과", e: c.e }); }
         timeout();
       }
     }

@@ -214,8 +214,8 @@ code { background: rgba(255,255,255,.08); padding: 1px 5px; border-radius: 5px; 
 .bd-board small { font-size: 11px; color: var(--mute); }
 .bd-board .vs { font-size: 10px; color: var(--mute); text-align: center; width: 40px; line-height: 1.25; word-break: keep-all; }
 .bump { animation: bump .5s; } @keyframes bump { 40% { transform: scale(1.5); } }
-.bd-words { position: absolute; top: calc(62px + var(--safe-t)); left: 0; right: 0; display: flex; justify-content: center; gap: 6px; z-index: 4; }
-.bd-words span { font: 600 12px var(--num); padding: 4px 10px; border-radius: 99px; background: rgba(255,201,60,.14); color: var(--yellow); border: 1px solid rgba(255,201,60,.3); }
+.bd-words { position: absolute; top: calc(62px + var(--safe-t)); left: 0; right: 0; padding: 0 10px; display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; z-index: 4; }
+.bd-words span { font: 600 11.5px var(--num); padding: 3px 9px; border-radius: 99px; background: rgba(255,201,60,.14); color: var(--yellow); border: 1px solid rgba(255,201,60,.3); }
 .bd-banner { position: absolute; left: 50%; top: 32%; transform: translate(-50%, -50%) scale(.6); opacity: 0; font: 400 44px var(--disp); z-index: 6; pointer-events: none; white-space: nowrap; transition: .25s cubic-bezier(.2,.9,.3,1.4); text-shadow: 0 4px 20px rgba(0,0,0,.6); }
 .bd-banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 .bd-banner.good { color: var(--yellow); } .bd-banner.bad { color: #ff8a8d; }
@@ -432,3 +432,33 @@ mark { background-repeat: no-repeat; background-size: 100% 100%; }
 .rk-head .back + h2 { flex: 1; }
 .ck-fxlabel.fx-past, .ck-fxlabel.fx-back2 { color: #f3c98e; border-color: rgba(232,184,120,.5); }
 .ck-fxlabel.fx-gear { color: #a9cdff; border-color: rgba(127,182,255,.5); }
+.pause-ov { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: rgba(6,9,20,.94); backdrop-filter: blur(6px); }
+.pause-box { width: min(320px, 84vw); text-align: center; display: grid; gap: 12px; }
+.pause-box b { font-family: "Black Han Sans", sans-serif; font-size: 34px; color: #fff; }
+.pause-box p { color: var(--sub, #9aa6c8); font-size: 14px; margin: 0 0 6px; }
+/* 학습 통계 */
+.st-sum { margin: 2px 0 10px; color: var(--sub, #9aa6c8); font-size: 14px; }
+.st-sum b { color: #fff; }
+.st-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+.st-card { background: rgba(255,255,255,.05); border-radius: 14px; padding: 10px 8px; display: grid; gap: 2px; text-align: center; border-top: 3px solid var(--c, #3ddc97); }
+.st-card.c-green { --c: #3ddc97; } .st-card.c-yellow { --c: #ffc93c; } .st-card.c-red { --c: #ff5a5f; }
+.st-card small { color: var(--c); font-weight: 800; } .st-card b { font-size: 22px; } .st-card span { font-size: 11px; opacity: .7; } .st-card em { font-style: normal; font-size: 11px; opacity: .55; }
+.st-table { display: grid; gap: 4px; margin-bottom: 14px; font-size: 13px; }
+.st-tr { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr 1fr; gap: 4px; padding: 7px 8px; background: rgba(255,255,255,.04); border-radius: 10px; text-align: center; }
+.st-th { background: none; opacity: .6; font-size: 12px; padding: 0 8px; }
+.st-tr .good, .st-bar em.good { color: #3ddc97; } .st-tr .mid { color: #ffc93c; } .st-tr .bad { color: #ff7a7f; }
+.st-tabs { margin: 6px 0 4px; }
+.st-bars { display: grid; gap: 7px; margin-bottom: 10px; }
+.st-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; column-gap: 8px; row-gap: 4px; font-size: 13px; }
+.st-bar i { grid-column: 1 / -1; }
+.st-bar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-bar i { height: 10px; background: rgba(255,255,255,.08); border-radius: 99px; overflow: hidden; }
+.st-bar em { display: block; height: 100%; border-radius: 99px; background: #3ddc97; }
+.st-bar em.mid { background: #ffc93c; } .st-bar em.bad { background: #ff5a5f; }
+.st-bar b { text-align: right; } .st-bar small { opacity: .5; font-size: 11px; min-width: 4.2em; text-align: right; }
+.st-q { background: rgba(255,255,255,.05); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+.st-qh { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; margin-bottom: 4px; }
+.st-qh span { opacity: .65; } .st-qh b { color: #ff8a8f; }
+.st-q p { margin: 0 0 4px; font-size: 14px; line-height: 1.45; }
+.st-q small { opacity: .7; font-size: 12px; }
+.teacher h3 small { font-weight: 500; opacity: .55; font-size: 12px; margin-left: 4px; }

@@ -1,5 +1,5 @@
-import { el, $, $$, esc, sfx, unlockAudio, isMuted, setMuted, gradeOf, fmtTime, wait, buzz } from "./util.js";
-import { net, initNet, createRoom, submitScore, watchScores, myScoreId, deleteScore, resetScores, canManage, watchRoom, claimRoomAdmin, deleteRoomScore, resetRoom } from "./net.js";
+import { el, $, $$, esc, sfx, unlockAudio, isMuted, setMuted, gradeOf, fmtTime, wait, buzz, gclock } from "./util.js";
+import { net, initNet, createRoom, submitScore, watchScores, myScoreId, deleteScore, resetScores, canManage, watchRoom, claimRoomAdmin, deleteRoomScore, resetRoom, logPlay, fetchPlays, resetPlays } from "./net.js";
 
 // 화질 설정 (gfx.js와 같은 저장 키)
 const lowQ = () => { try { return localStorage.getItem("vl-quality") === "low" || !!sessionStorage.getItem("vl-autolow"); } catch { return false; } };
@@ -262,10 +262,25 @@ async function play(k) {
   const mod = await STAGES[k].load();
   cleanup = mod.start(root, {
     finish: (r) => { stopGame(false); result(r); },
-    quit: () => confirmBox("그만둘까요?", "이번 판 기록은 저장되지 않습니다.", "그만두기").then((ok) => ok && home()),
+    quit: () => { gclock.pause(); confirmBox("그만둘까요?", "이번 판 기록은 저장되지 않습니다.", "그만두기").then((ok) => { gclock.resume(); if (ok) home(); }); },
   });
 }
-function stopGame(clear = true) { if (cleanup) { try { cleanup(); } catch (e) {} cleanup = null; } }
+function stopGame(clear = true) { if (cleanup) { try { cleanup(); } catch (e) {} cleanup = null; } resumeGame(); }
+
+// ── 일시정지: 게임 중 다른 앱으로 가거나 화면이 꺼지면 시간을 멈춤 ──
+let pauseOv = null;
+function pauseGame() {
+  if (!cleanup || pauseOv) return;
+  gclock.pause();
+  pauseOv = el("div", { class: "pause-ov" }, el("div", { class: "pause-box" },
+    el("b", {}, "일시정지"),
+    el("p", {}, "게임 화면을 벗어나 있는 동안 시간을 멈췄습니다."),
+    el("button", { class: "btn primary", onclick: resumeGame }, "계속하기")));
+  document.body.append(pauseOv);
+}
+function resumeGame() { if (pauseOv) { pauseOv.remove(); pauseOv = null; } gclock.resume(); }
+document.addEventListener("visibilitychange", () => { if (document.hidden) pauseGame(); });
+addEventListener("pagehide", pauseGame);
 
 // ── 결과 ──
 async function result(r) {
@@ -308,6 +323,7 @@ async function result(r) {
   (function up(now) { const k = Math.min(1, (now - t0) / 1200); cnt.textContent = Math.round(r.score * (1 - Math.pow(1 - k, 3))).toLocaleString(); if (k < 1) requestAnimationFrame(up); })(t0);
   setTimeout(() => { grade === "S" ? sfx.win() : sfx.good(); buzz(40); }, 300);
 
+  logPlay(res).catch((e) => console.warn("학습 기록 저장 실패", e));
   try {
     const sv = await submitScore(res);
     const unsub = watchScores((list) => {
@@ -372,6 +388,7 @@ function teacher() {
       <h3>기록 관리</h3>
       <div class="tabs">${ORDER.map((k) => `<button data-t="${k}" class="c-${STAGES[k].color}">${STAGES[k].lv}</button>`).join("")}</div>
       <div class="mg-list" id="mg"></div>
+      <button class="btn" id="stats">학습 통계</button>
       <button class="btn danger" id="reset">전체 기록 초기화</button>
       <p class="hint">주소창의 관리 링크는 비밀번호 역할을 합니다. 학생에게 알려 주지 마세요.</p>`;
     bind(); qr($("#qr", m.box), student); copyBtns(m.box);
@@ -386,6 +403,7 @@ function teacher() {
     const unsub = watchScores((l) => { data = l; draw(); });
     m.onclose = () => unsub && unsub();
     $("#reset", m.box).onclick = async () => { if (await confirmBox("전체 초기화", "이 반의 기록을 모두 지웁니다. 되돌릴 수 없습니다.", "초기화")) { await resetScores(data.map((x) => x.id)); toast("초기화했습니다"); } };
+    $("#stats", m.box).onclick = () => { unsub && unsub(); m.onclose = null; statsPage(m, bind, { title: `${net.roomName} 학습 통계`, back: () => { m.close(); teacher(); }, load: async () => ({ plays: await fetchPlays(net.roomId) }), reset: () => resetPlays(net.roomId) }); };
     return;
   }
 
@@ -395,8 +413,10 @@ function teacher() {
   m.box.innerHTML = `${head}
     <p>지금은 기록이 각 휴대폰에만 저장됩니다. 한 기기를 여러 학생이 쓰면 반과 이름별로 순위가 매겨집니다.</p>
     <p class="hint">반 전체 실시간 랭킹을 쓰려면 <code>js/firebase-config.js</code>에 Firebase 설정을 넣어야 합니다. (README 참고)</p>
+    <button class="btn" id="stats">학습 통계 (이 기기)</button>
     <button class="btn danger" id="reset">이 기기 기록 초기화</button>`;
   bind();
+  $("#stats", m.box).onclick = () => statsPage(m, bind, { title: "학습 통계 (이 기기)", back: () => { m.close(); teacher(); }, load: async () => ({ plays: await fetchPlays(net.roomId) }), reset: () => resetPlays(net.roomId) });
   $("#reset", m.box).onclick = async () => { if (await confirmBox("초기화", "이 기기의 랭킹 기록을 모두 지웁니다.", "초기화")) { await resetScores([]); localStorage.removeItem("vl.best"); toast("초기화했습니다"); } };
 }
 
@@ -431,6 +451,7 @@ function hubView(m, head, bind) {
       <div class="hub-grid">${Array.from({ length: MAX_CLS }, (_, i) => i + 1).map((k) => hub?.rooms[k]
         ? `<button class="hub-tile on" data-k="${k}"><b>${k}반</b><small id="hc-${k}">참여 -</small></button>`
         : `<button class="hub-tile" data-mk="${k}"><b>${k}반</b><small>링크 만들기</small></button>`).join("")}</div>
+      ${made ? `<button class="btn" id="stall">1학년 전체 학습 통계</button>` : ""}
       ${made < MAX_CLS ? `<button class="btn primary" id="mkall">${made ? "남은 반 링크 모두 만들기" : "1~" + MAX_CLS + "반 링크 한 번에 만들기"}</button>` : ""}
       ${hub && made ? `<div class="linkbox secret"><small>통합 관리 링크. 다른 기기(교무실 PC 등)에서 이 관리판을 열 때 씁니다. 학생에게 알려 주지 마세요.</small><input readonly value="${esc(hubLink(hub))}"><button class="btn" data-copy="${esc(hubLink(hub))}">통합 관리 링크 복사</button></div>` : ""}`;
     bind(); copyBtns(m.box);
@@ -438,6 +459,13 @@ function hubView(m, head, bind) {
     m.box.querySelectorAll("[data-mk]").forEach((b) => (b.onclick = () => make([+b.dataset.mk], b)));
     const all = $("#mkall", m.box);
     if (all) all.onclick = () => make(Array.from({ length: MAX_CLS }, (_, i) => i + 1).filter((k) => !hub?.rooms[k]), all);
+    const st = $("#stall", m.box);
+    if (st) st.onclick = () => { stopAll(); statsPage(m, bind, { title: "1학년 전체 학습 통계", back: grid, load: async () => {
+      const ent = Object.entries(hub.rooms);
+      await Promise.all(ent.map(([, id]) => claimRoomAdmin(id, hub.key)));
+      const per = await Promise.all(ent.map(async ([k, id]) => (await fetchPlays(id)).map((p) => ({ ...p, k }))));
+      return { plays: per.flat(), byClass: true };
+    } }); };
     // 반별 참여 인원 (실시간)
     if (hub) Object.entries(hub.rooms).forEach(([k, id]) => unsubs.push(watchRoom(id, (l) => {
       counts[k] = new Set(l.map((x) => x.uid || x.nick)).size;
@@ -466,6 +494,7 @@ function hubView(m, head, bind) {
     m.box.innerHTML = `<div class="rk-head"><button class="icon-btn back" data-back aria-label="뒤로">‹</button><h2>${name}</h2><button class="icon-btn" data-x>✕</button></div>
       <div class="linkbox"><small>학생용 링크</small><div class="qr" id="qr"></div>
         <div class="row"><button class="btn" id="big">QR 크게 보기</button><button class="btn" data-copy="${esc(link)}">링크 복사</button></div></div>
+      <button class="btn" id="stats">${name} 학습 통계</button>
       <h3>기록 관리</h3>
       <div class="tabs">${ORDER.map((s) => `<button data-t="${s}" class="c-${STAGES[s].color}">${STAGES[s].lv}</button>`).join("")}</div>
       <div class="mg-list" id="mg"></div>
@@ -475,6 +504,7 @@ function hubView(m, head, bind) {
     $("#big", m.box).onclick = () => bigQR(name, link);
     let admin = null;
     const asAdmin = () => (admin ||= claimRoomAdmin(id, hub.key));
+    $("#stats", m.box).onclick = () => { stopAll(); statsPage(m, bind, { title: `${name} 학습 통계`, back: () => classView(k), load: async () => { await asAdmin(); return { plays: await fetchPlays(id) }; }, reset: async () => { await asAdmin(); await resetPlays(id); } }); };
     let cur = "clock", data = [];
     const draw = () => {
       m.box.querySelectorAll("[data-t]").forEach((b) => b.classList.toggle("on", b.dataset.t === cur));
@@ -495,6 +525,28 @@ function hubView(m, head, bind) {
   }
 
   grid();
+}
+
+// 학습 통계 화면 (관리판·반 관리·로컬 모드 공통)
+async function statsPage(m, bind, { title, back, load, reset }) {
+  m.box.innerHTML = `<div class="rk-head">${back ? '<button class="icon-btn back" data-back aria-label="뒤로">‹</button>' : ""}<h2>${esc(title)}</h2><button class="icon-btn" data-x>✕</button></div>
+    <div id="stv"><div class="rk-empty">불러오는 중</div></div>
+    ${reset ? '<button class="btn danger" id="st-reset">통계 기록 지우기</button>' : ""}`;
+  bind();
+  if (back) m.box.querySelector("[data-back]").onclick = back;
+  const node = $("#stv", m.box);
+  try {
+    const [{ renderStats }, data] = await Promise.all([import("./stats.js"), load()]);
+    await renderStats(node, data.plays, { byClass: !!data.byClass });
+  } catch (e) {
+    console.warn(e);
+    node.innerHTML = `<div class="rk-empty">${/permission/i.test(e.code || e.message || "") ? "통계를 읽을 권한이 없습니다. Firebase 규칙을 새 버전으로 게시했는지 확인하세요." : "통계를 불러오지 못했습니다."}</div>`;
+  }
+  const rb = $("#st-reset", m.box);
+  if (rb) rb.onclick = async () => {
+    if (!(await confirmBox("통계 기록 지우기", "학습 통계에 쓰이는 판별 기록을 모두 지웁니다. 랭킹 기록은 그대로입니다.", "지우기"))) return;
+    try { await reset(); toast("지웠습니다"); statsPage(m, bind, { title, back, load, reset }); } catch (e) { console.warn(e); toast("지우지 못했습니다"); }
+  };
 }
 
 function bigQR(name, link) {

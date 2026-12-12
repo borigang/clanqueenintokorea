@@ -1,13 +1,12 @@
 // 🟡 중급 · 다의어 배드민턴 (1인칭)
-import { POLY } from "../data/poly.js";
-import { el, $, shuffle, sfx, buzz, pop, fitCanvas, richSentence, RULE, clamp, lerp, ease } from "../util.js";
+import { pickDeck } from "../data/poly.js";
+import { el, $, shuffle, sfx, buzz, pop, fitCanvas, richSentence, RULE, clamp, lerp, ease, gnow, gclock, qid } from "../util.js";
 
 const WIN = 11;
 
 export function start(root, api) {
   root.innerHTML = "";
-  const words = shuffle(POLY).slice(0, 3);
-  const deck = shuffle(words.flatMap((w) => w.s.map(([s, mi]) => ({ w, s, mi }))));
+  const { words, deck } = pickDeck(5); // 한 판에 다의어 5개, 단어가 고르게 돌아가며 출제
   let di = 0;
 
   const wrap = el("div", { class: "g-bad" });
@@ -33,8 +32,8 @@ export function start(root, api) {
   const ro = new ResizeObserver(() => { G = fitCanvas(cv); }); ro.observe(cv);
 
   let me = 0, op = 0, score = 0, answered = 0, correct = 0, alive = true, raf = 0;
-  const wrongs = [];
-  const t0 = performance.now();
+  const wrongs = [], log = [];
+  const t0 = gnow();
   // 셔틀콕 상태: t(0~1) 비행 진행, mode: serve | fly | slow | back | miss | idle
   const sh = { t: 0, mode: "idle", from: null, to: null, peak: 5, spin: 0 };
   let slowStart = 0, limit = 23, q = null, phase = "idle";
@@ -69,7 +68,7 @@ export function start(root, api) {
   }
 
   function slowmo() {
-    sh.mode = "slow"; phase = "ask"; slowStart = performance.now();
+    sh.mode = "slow"; phase = "ask"; slowStart = gnow();
     limit = Math.max(20, 23 - me * 0.3);
     sfx.slow(); buzz(15);
     $("#bd-sent").innerHTML = richSentence(q.s);
@@ -83,12 +82,12 @@ export function start(root, api) {
   function answer(i, btn) {
     if (phase !== "ask") return;
     phase = "resolve"; answered++;
-    const left = Math.max(0, limit - (performance.now() - slowStart) / 1000);
+    const left = Math.max(0, limit - (gnow() - slowStart) / 1000);
     const btns = [...$("#bd-opts").children];
     btns.forEach((b) => (b.disabled = true));
     const okBtn = btns.find((b) => b.textContent === q.w.m[q.mi]);
     if (i === q.mi) {
-      correct++;
+      correct++; log.push({ id: qid(q.s), ok: 1 });
       const gain = RULE.correct + Math.ceil(left) * RULE.perSec;
       score += gain; $("#bd-score").textContent = score;
       btn.classList.add("ok");
@@ -101,7 +100,7 @@ export function start(root, api) {
     } else {
       if (btn) btn.classList.add("no");
       okBtn?.classList.add("ok");
-      wrongs.push({ head: q.w.w, q: q.s, a: q.w.m[q.mi], mine: btn ? q.w.m[i] : "시간 초과", e: `${q.w.w}: ${q.w.m.join(" / ")}` });
+      wrongs.push({ head: q.w.w, q: q.s, a: q.w.m[q.mi], mine: btn ? q.w.m[i] : "시간 초과", e: `${q.w.w}: ${q.w.m.join(" / ")}` }); log.push({ id: qid(q.s), ok: 0 });
       R.whiff = 1; R.swing = 1; R.swingDir = -1; sfx.whoosh(); buzz([50, 30, 80]);
       sh.mode = "miss"; sh.from = traj(sh.t); sh.to = { X: sh.from.X + 0.8, Y: -0.5, Z: -2.4 }; sh.peak = 0.2; sh.t = 0;
       setTimeout(() => { shakeT = 1; sfx.thud(); }, 300);
@@ -127,12 +126,14 @@ export function start(root, api) {
     else { sfx.lose(); showBanner("패배", "bad"); }
     $("#bd-score").textContent = score;
     alive = false;
-    setTimeout(() => api.finish({ stage: "bad", score, correct, total: answered, timeMs: performance.now() - t0, cleared: won, wrongs, extra: `${me} : ${op} ${won ? "승리" : "패배"}`, words: words.map((w) => w.w) }), 1300);
+    setTimeout(() => api.finish({ stage: "bad", score, correct, total: answered, timeMs: gnow() - t0, cleared: won, wrongs, log, extra: `${me} : ${op} ${won ? "승리" : "패배"}`, words: words.map((w) => w.w) }), 1300);
   }
 
   // ── 렌더 ──
-  let last = performance.now();
+  let last = gnow();
   function frame(now) {
+    now = gnow();
+    if (gclock.paused) { raf = requestAnimationFrame(frame); return; }
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (phase === "ask") {
       const k = clamp(1 - (now - slowStart) / 1000 / limit, 0, 1);
