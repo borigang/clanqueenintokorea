@@ -53,12 +53,14 @@ service cloud.firestore {
         allow create, update: if request.auth != null
           && exists(roomPath(r))
           && sid == request.auth.uid + '_' + request.resource.data.stage
-          && request.resource.data.keys().hasOnly(['nick', 'stage', 'score', 'grade', 'acc', 'time', 'at', 'uid'])
+          && request.resource.data.keys().hasOnly(['nick', 'cls', 'stage', 'score', 'grade', 'acc', 'time', 'at', 'uid'])
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.stage in ['clock', 'bad', 'forge']
           && request.resource.data.nick is string
           && request.resource.data.nick.size() > 0
           && request.resource.data.nick.size() <= 12
+          && request.resource.data.cls is string
+          && request.resource.data.cls.matches('^1-([1-9]|1[0-5])$')
           && request.resource.data.score is int
           && request.resource.data.score >= 0
           && request.resource.data.score <= 20000;
