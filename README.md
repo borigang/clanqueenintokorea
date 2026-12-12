@@ -48,6 +48,7 @@ js/net.js             Firebase / 로컬 저장소
 js/firebase-config.js Firebase 설정 (비우면 로컬 모드)
 js/games/*.js         세 게임
 js/data/*.js          문제 은행 (수정·추가 가능)
+vendor/three/         three.js r170 (외부 CDN 없이 3D가 뜨도록 직접 포함, MIT)
 firestore.rules       Firestore 보안 규칙
 ```
 
