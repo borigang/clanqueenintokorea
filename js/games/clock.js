@@ -4,9 +4,9 @@ import { TENSE, TENSE_BOSS, POINTS } from "../data/tense.js";
 import { el, $, shuffle, sfx, buzz, pop, shake, richSentence, RULE, clamp, ease, lerp, gnow, gclock, qid } from "../util.js";
 
 const TIERS = [
-  { n: 5, lv: [1], sec: 26, name: "기본 시계" },
-  { n: 5, lv: [2], sec: 25, name: "응용 시계" },
-  { n: 4, lv: [3], sec: 24, name: "고난도 시계" },
+  { n: 3, lv: [1], sec: 26, name: "기본 시계" },
+  { n: 3, lv: [2], sec: 25, name: "응용 시계" },
+  { n: 3, lv: [3], sec: 24, name: "고난도 시계" },
   { n: 1, lv: [4], sec: 29, name: "보스 시계 (빈칸 2개)" },
 ];
 const TOTAL = TIERS.reduce((a, t) => a + t.n, 0);
@@ -29,7 +29,7 @@ export function start(root, api) {
   const fb = el("div", { class: "ck-fb hidden", id: "ck-fb" });
   wrap.append(hud, stage, card, opts, fb);
   root.append(wrap);
-  for (let i = 0; i < TOTAL; i++) $("#ck-dots").append(el("i", { class: i >= 14 ? "boss" : "" }));
+  for (let i = 0; i < TOTAL; i++) $("#ck-dots").append(el("i", { class: i >= TOTAL - 1 ? "boss" : "" }));
 
   // ── 3D ──
   const cv = $("#ck-cv", root);
@@ -83,7 +83,7 @@ export function start(root, api) {
   function nextQ() {
     if (!alive) return;
     if (solved >= TOTAL) return clearAll();
-    if (asked >= 40) return end(false);
+    if (asked >= 27) return end(false);
     const t = tierNow();
     const ti = TIERS.indexOf(t);
     if (ti !== tierNo) { tierNo = ti; M.mood(ti); }
