@@ -3,9 +3,9 @@ import { PASSAGES } from "../data/forgery.js";
 import { el, $, esc, shuffle, sfx, buzz, pop, shake, RULE, clamp } from "../util.js";
 
 const PLAN = [
-  { u: 4, f: 1, sec: 60 }, { u: 4, f: 1, sec: 60 }, { u: 4, f: 1, sec: 60 },
-  { u: 5, f: 1, sec: 50 }, { u: 5, f: 1, sec: 50 }, { u: 5, f: 1, sec: 50 },
-  { u: 5, f: -1, sec: 70, boss: true },
+  { u: 4, f: 1, sec: 75 }, { u: 4, f: 1, sec: 75 }, { u: 4, f: 1, sec: 75 },
+  { u: 5, f: 1, sec: 65 }, { u: 5, f: 1, sec: 65 }, { u: 5, f: 1, sec: 65 },
+  { u: 5, f: -1, sec: 85, boss: true },
 ];
 const NUM = ["①", "②", "③", "④", "⑤"];
 
@@ -17,7 +17,7 @@ export function start(root, api) {
   wrap.append(bgCv,
     el("div", { class: "hud" },
       el("button", { class: "hud-x", "aria-label": "그만하기", onclick: () => api.quit() }, "✕"),
-      el("div", { class: "hud-mid" }, el("div", { class: "hud-title" }, "지문 ", el("b", { id: "fg-n" }, "1"), ` / ${PLAN.length}`), el("div", { class: "fg-time" }, el("i", { id: "fg-bar" }), el("span", { id: "fg-sec" }, "60"))),
+      el("div", { class: "hud-mid" }, el("div", { class: "hud-title" }, "지문 ", el("b", { id: "fg-n" }, "1"), ` / ${PLAN.length}`), el("div", { class: "fg-time" }, el("i", { id: "fg-bar" }), el("span", { id: "fg-sec" }, "75"))),
       el("div", { class: "hud-score" }, el("small", {}, "SCORE"), el("b", { id: "fg-score" }, "0"))),
     el("div", { class: "fg-scroll", id: "fg-scroll" },
       el("div", { class: "fg-head", id: "fg-head" }),

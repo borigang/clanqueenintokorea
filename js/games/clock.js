@@ -4,10 +4,10 @@ import { TENSE, TENSE_BOSS, POINTS } from "../data/tense.js";
 import { el, $, shuffle, sfx, buzz, pop, shake, richSentence, RULE, clamp, ease, lerp } from "../util.js";
 
 const TIERS = [
-  { n: 5, lv: [1], sec: 11, name: "기본 시계" },
-  { n: 5, lv: [2], sec: 10, name: "응용 시계" },
-  { n: 4, lv: [3], sec: 9, name: "고난도 시계" },
-  { n: 1, lv: [4], sec: 14, name: "보스 시계 (빈칸 2개)" },
+  { n: 5, lv: [1], sec: 26, name: "기본 시계" },
+  { n: 5, lv: [2], sec: 25, name: "응용 시계" },
+  { n: 4, lv: [3], sec: 24, name: "고난도 시계" },
+  { n: 1, lv: [4], sec: 29, name: "보스 시계 (빈칸 2개)" },
 ];
 const TOTAL = TIERS.reduce((a, t) => a + t.n, 0);
 const FX_LABEL = { now: "▶ 지금 이 순간", perf: "⟳ 과거 → 지금까지", past: "⟲ 과거 한 시점", back2: "⟲⟲ 과거의 과거", mirror: "⇋ 현실의 반대 (가정)", ques: "? 과거에 대한 추측·후회", gear: "⚙ 거꾸로 맞물린 톱니 (수동)" };
@@ -74,7 +74,7 @@ export function start(root, api) {
   let solved = 0, score = 0, answered = 0, correct = 0, asked = 0;
   const wrongs = [];
   const t0 = performance.now();
-  let q = null, qStart = 0, qSec = 8, phase = "idle", raf = 0, alive = true;
+  let q = null, qStart = 0, qSec = 26, phase = "idle", raf = 0, alive = true;
   const S = { run: 1, dir: 1, speed: 1, hourA: -Math.PI / 2 + 0.9, minA: -Math.PI / 2 + 4.1, flip: 0, quest: 0, jam: 0, shake: 0, red: 0, flash: 0, flashCol: new THREE.Color(1, 0.85, 0.5), push: 0, clear: 0, tint: 0 };
   let anim = null;
 

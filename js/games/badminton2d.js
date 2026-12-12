@@ -37,7 +37,7 @@ export function start(root, api) {
   const t0 = performance.now();
   // 셔틀콕 상태: t(0~1) 비행 진행, mode: serve | fly | slow | back | miss | idle
   const sh = { t: 0, mode: "idle", from: null, to: null, peak: 5, spin: 0 };
-  let slowStart = 0, limit = 8, q = null, phase = "idle";
+  let slowStart = 0, limit = 23, q = null, phase = "idle";
   const R = { swing: 0, swingDir: 1, whiff: 0 };
   const O = { swing: 0, x: 0, lunge: 0 };
   let flash = 0, shakeT = 0, slowAmt = 0;
@@ -70,7 +70,7 @@ export function start(root, api) {
 
   function slowmo() {
     sh.mode = "slow"; phase = "ask"; slowStart = performance.now();
-    limit = Math.max(5, 8 - me * 0.3);
+    limit = Math.max(20, 23 - me * 0.3);
     sfx.slow(); buzz(15);
     $("#bd-sent").innerHTML = richSentence(q.s);
     $("#bd-q").innerHTML = `여기서 <b>${q.w.w}</b>의 뜻은?`;
