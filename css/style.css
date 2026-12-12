@@ -409,3 +409,6 @@ mark { background-repeat: no-repeat; background-size: 100% 100%; }
 .mg-row b small { color: var(--mute); font-weight: 500; font-size: 11px; }
 .who .nick > span { width: 30px; }
 .grade-fixed { font-size: 16px; font-weight: 700; padding: 0 6px 0 2px; white-space: nowrap; }
+.field select { width: 100%; background: #0d1330; border: 1px solid var(--line); color: #fff; border-radius: 10px; padding: 11px 10px; font: 700 16px var(--kr); }
+.nick.locked { padding: 12px 14px; flex-wrap: wrap; row-gap: 2px; }
+.nick.locked small { flex-basis: 100%; padding-left: 40px; font-size: 11.5px; color: var(--mute); }

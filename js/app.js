@@ -52,7 +52,9 @@ const app = $("#app");
 let cleanup = null;
 // 학생 정보: 반(학년-반) + 이름. 랭킹은 같은 반끼리만 비교
 const nick = () => localStorage.getItem("vl.name") || "";
-const myCls = () => localStorage.getItem("vl.cls") || "";
+// 반 링크(이름이 "1학년 N반"인 반)로 들어오면 반이 고정됨
+const roomCls = () => { const m = /^1학년\s*(\d{1,2})반$/.exec(net.roomName || ""); return net.mode === "cloud" && net.roomId && m && +m[1] >= 1 && +m[1] <= 15 ? `1-${+m[1]}` : ""; };
+const myCls = () => roomCls() || localStorage.getItem("vl.cls") || "";
 const clsLabel = (c) => { const [g, k] = (c || "").split("-"); return g && k ? `${g}학년 ${k}반` : ""; };
 // 1학년 전용: 예전에 다른 학년으로 저장된 값은 1학년 같은 반으로 옮김
 if (/^[23]-/.test(localStorage.getItem("vl.cls") || "")) localStorage.setItem("vl.cls", "1-" + localStorage.getItem("vl.cls").split("-")[1]);
@@ -80,10 +82,10 @@ function home() {
       </header>
     </div>
     <div class="who">
-      <div class="nick cls"><span>반</span>
+      ${roomCls() ? `<div class="nick cls locked"><span>반</span><b class="grade-fixed">${clsLabel(roomCls())}</b><small>반 링크로 접속해 바꿀 수 없습니다</small></div>` : `<div class="nick cls"><span>반</span>
         <b class="grade-fixed">1학년</b>
         <select id="klass" aria-label="반"><option value="">반</option>${Array.from({ length: 15 }, (_, i) => i + 1).map((k) => `<option value="${k}" ${myCls().split("-")[1] == k ? "selected" : ""}>${k}반</option>`).join("")}</select>
-      </div>
+      </div>`}
       <label class="nick"><span>이름</span><input id="nick" maxlength="10" placeholder="예) 김보카" autocomplete="off" value="${esc(nick())}"></label>
     </div>
     <div class="cards" id="cards"></div>
@@ -107,7 +109,7 @@ function home() {
   });
   $("#nick", s).addEventListener("input", (e) => localStorage.setItem("vl.name", e.target.value.trim().slice(0, 10)));
   const saveCls = () => { const k = $("#klass", s).value; localStorage.setItem("vl.cls", k ? `1-${k}` : ""); };
-  $("#klass", s).onchange = saveCls;
+  if ($("#klass", s)) $("#klass", s).onchange = saveCls;
   s.querySelectorAll(".who input, .who select").forEach((i) => i.addEventListener(i.tagName === "INPUT" ? "input" : "change", () => i.closest(".nick").classList.remove("need")));
   $("#qual", s).onclick = (e) => {
     const order = ["auto", "high", "low"], next = order[(order.indexOf(qPref()) + 1) % 3];
@@ -387,14 +389,15 @@ function teacher() {
 
   if (net.mode === "cloud") {
     m.box.innerHTML = `${head}
-      <p>반을 만들면 학생용 링크와 관리 링크가 생깁니다. 학생은 학생용 링크로 들어와 반과 이름을 입력하면 됩니다.</p>
-      <label class="field"><span>반 이름</span><input id="rname" maxlength="30" placeholder="예) 1학년 3반"></label>
+      <p>반을 고르고 만들면 그 반 전용 학생용 링크와 관리 링크가 생깁니다. 학생용 링크로 들어온 학생은 반이 고정되고 이름만 입력하면 됩니다.</p>
+      <label class="field"><span>반</span><select id="rcls"><option value="">반 선택</option>${Array.from({ length: 15 }, (_, i) => i + 1).map((k) => `<option value="${k}">1학년 ${k}반</option>`).join("")}</select></label>
       <button class="btn primary" id="mk">반 만들기</button>
       <div id="made"></div>`;
     bind();
     $("#mk", m.box).onclick = async (e) => {
-      const name = $("#rname", m.box).value.trim();
-      if (!name) return toast("반 이름을 입력하세요");
+      const k = $("#rcls", m.box).value;
+      if (!k) return toast("반을 선택하세요");
+      const name = `1학년 ${k}반`;
       e.target.disabled = true; e.target.textContent = "만드는 중";
       try {
         const r = await createRoom(name);
