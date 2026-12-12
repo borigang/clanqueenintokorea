@@ -60,10 +60,10 @@ async function claimAdmin() {
   } catch (e) { console.warn(e); net.isAdmin = false; net.error = "관리 키가 올바르지 않습니다."; }
 }
 
-export async function createRoom(name) {
+export async function createRoom(name, key = rid(24)) {
   if (net.mode !== "cloud") throw new Error("Firebase 설정이 필요합니다.");
   const { fs, db } = fb;
-  const id = rid(12), key = rid(24);
+  const id = rid(12);
   const b = fs.writeBatch(db);
   b.set(fs.doc(db, "rooms", id), { name, owner: net.uid, createdAt: fs.serverTimestamp() });
   b.set(fs.doc(db, "rooms", id, "secret", "key"), { k: key });
@@ -102,11 +102,30 @@ export async function submitScore(r) {
   return { id, best: better };
 }
 
-export function watchScores(cb) {
-  if (net.mode === "cloud" && net.roomId) {
-    const { fs, db } = fb;
-    return fs.onSnapshot(fs.collection(db, "rooms", net.roomId, "scores"), (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), (e) => { console.warn(e); cb([]); });
+// ── 선생님 관리판: 여러 반을 roomId로 직접 다룸 ──
+export function watchRoom(roomId, cb) {
+  const { fs, db } = fb;
+  return fs.onSnapshot(fs.collection(db, "rooms", roomId, "scores"), (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), (e) => { console.warn(e); cb([]); });
+}
+// 관리 키로 이 기기를 그 반의 관리자로 등록 (이미 등록돼 있으면 그대로)
+export async function claimRoomAdmin(roomId, key) {
+  const { fs, db } = fb;
+  const ref = fs.doc(db, "rooms", roomId, "admins", net.uid);
+  const s = await fs.getDoc(ref);
+  if (!s.exists()) await fs.setDoc(ref, { k: key });
+}
+export async function deleteRoomScore(roomId, id) { const { fs, db } = fb; return fs.deleteDoc(fs.doc(db, "rooms", roomId, "scores", id)); }
+export async function resetRoom(roomId, ids) {
+  const { fs, db } = fb;
+  for (let i = 0; i < ids.length; i += 400) {
+    const b = fs.writeBatch(db);
+    ids.slice(i, i + 400).forEach((id) => b.delete(fs.doc(db, "rooms", roomId, "scores", id)));
+    await b.commit();
   }
+}
+
+export function watchScores(cb) {
+  if (net.mode === "cloud" && net.roomId) return watchRoom(net.roomId, cb);
   cb(readLocal());
   localSubs.add(cb);
   return () => localSubs.delete(cb);
@@ -115,21 +134,13 @@ export function watchScores(cb) {
 export function myScoreId(stage, nick, cls = "") { return net.mode === "cloud" && net.roomId ? `${net.uid}_${stage}` : `${cls}_${nick}_${stage}`; }
 
 export async function deleteScore(id) {
-  if (net.mode === "cloud" && net.roomId) { const { fs, db } = fb; return fs.deleteDoc(fs.doc(db, "rooms", net.roomId, "scores", id)); }
+  if (net.mode === "cloud" && net.roomId) return deleteRoomScore(net.roomId, id);
   localStorage.setItem(LKEY(), JSON.stringify(readLocal().filter((x) => x.id !== id)));
   localSubs.forEach((f) => f(readLocal()));
 }
 
 export async function resetScores(ids) {
-  if (net.mode === "cloud" && net.roomId) {
-    const { fs, db } = fb;
-    for (let i = 0; i < ids.length; i += 400) {
-      const b = fs.writeBatch(db);
-      ids.slice(i, i + 400).forEach((id) => b.delete(fs.doc(db, "rooms", net.roomId, "scores", id)));
-      await b.commit();
-    }
-    return;
-  }
+  if (net.mode === "cloud" && net.roomId) return resetRoom(net.roomId, ids);
   localStorage.removeItem(LKEY());
   localSubs.forEach((f) => f([]));
 }

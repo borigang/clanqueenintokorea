@@ -412,3 +412,21 @@ mark { background-repeat: no-repeat; background-size: 100% 100%; }
 .field select { width: 100%; background: #0d1330; border: 1px solid var(--line); color: #fff; border-radius: 10px; padding: 11px 10px; font: 700 16px var(--kr); }
 .nick.locked { padding: 12px 14px; flex-wrap: wrap; row-gap: 2px; }
 .nick.locked small { flex-basis: 100%; padding-left: 40px; font-size: 11.5px; color: var(--mute); }
+
+/* 선생님 관리판 */
+.hub-intro { color: var(--mute); font-size: 14px; line-height: 1.55; }
+.hub-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0 4px; }
+.hub-tile { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 12px 4px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px dashed rgba(255,255,255,.16); }
+.hub-tile b { font: 700 17px var(--num); }
+.hub-tile small { font-size: 11px; color: var(--mute); }
+.hub-tile.on { background: rgba(61,220,151,.1); border: 1px solid rgba(61,220,151,.35); }
+.hub-tile.on small { color: var(--green); }
+.hub-tile:disabled { opacity: .5; }
+.rk-head .back { font-size: 26px; line-height: 1; margin-right: 4px; }
+.teacher .linkbox .row .btn { padding: 11px 10px; font-size: 14px; }
+.qr-big { position: fixed; inset: 0; z-index: 120; background: #fff; color: #111; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 20px; }
+.qr-big b { font: 400 34px var(--disp); }
+.qr-big .qr { width: min(78vw, 78vh); height: min(78vw, 78vh); padding: 0; }
+.qr-big small { font-size: 15px; color: #555; }
+.qr-big .btn { color: #333; border-color: #ccc; }
+.rk-head .back + h2 { flex: 1; }

@@ -1,5 +1,5 @@
 import { el, $, $$, esc, sfx, unlockAudio, isMuted, setMuted, gradeOf, fmtTime, wait, buzz } from "./util.js";
-import { net, initNet, createRoom, submitScore, watchScores, myScoreId, deleteScore, resetScores, canManage } from "./net.js";
+import { net, initNet, createRoom, submitScore, watchScores, myScoreId, deleteScore, resetScores, canManage, watchRoom, claimRoomAdmin, deleteRoomScore, resetRoom } from "./net.js";
 
 // 화질 설정 (gfx.js와 같은 저장 키)
 const lowQ = () => { try { return localStorage.getItem("vl-quality") === "low" || !!sessionStorage.getItem("vl-autolow"); } catch { return false; } };
@@ -389,30 +389,7 @@ function teacher() {
     return;
   }
 
-  if (net.mode === "cloud") {
-    m.box.innerHTML = `${head}
-      <p>반을 고르고 만들면 그 반 전용 학생용 링크와 관리 링크가 생깁니다. 학생용 링크로 들어온 학생은 반이 고정되고 이름만 입력하면 됩니다.</p>
-      <label class="field"><span>반</span><select id="rcls"><option value="">반 선택</option>${Array.from({ length: MAX_CLS }, (_, i) => i + 1).map((k) => `<option value="${k}">1학년 ${k}반</option>`).join("")}</select></label>
-      <button class="btn primary" id="mk">반 만들기</button>
-      <div id="made"></div>`;
-    bind();
-    $("#mk", m.box).onclick = async (e) => {
-      const k = $("#rcls", m.box).value;
-      if (!k) return toast("반을 선택하세요");
-      const name = `1학년 ${k}반`;
-      e.target.disabled = true; e.target.textContent = "만드는 중";
-      try {
-        const r = await createRoom(name);
-        $("#made", m.box).innerHTML = `
-          <div class="linkbox"><small>학생용 링크</small><div class="qr" id="qr"></div><input readonly value="${esc(r.student)}"><button class="btn" data-copy="${esc(r.student)}">학생 링크 복사</button></div>
-          <div class="linkbox secret"><small>관리 링크 (선생님만 보관하세요)</small><input readonly value="${esc(r.manage)}"><button class="btn" data-copy="${esc(r.manage)}">관리 링크 복사</button></div>
-          <a class="btn primary" href="${esc(r.manage)}" onclick="setTimeout(()=>location.reload(),50)">관리 화면으로 이동</a>`;
-        qr($("#qr", m.box), r.student); copyBtns(m.box);
-        e.target.textContent = "완료";
-      } catch (err) { console.warn(err); toast("반 만들기 실패: " + (err.message || err)); e.target.disabled = false; e.target.textContent = "반 만들기"; }
-    };
-    return;
-  }
+  if (net.mode === "cloud") return hubView(m, head, bind);
 
   // 로컬 모드
   m.box.innerHTML = `${head}
@@ -421,6 +398,111 @@ function teacher() {
     <button class="btn danger" id="reset">이 기기 기록 초기화</button>`;
   bind();
   $("#reset", m.box).onclick = async () => { if (await confirmBox("초기화", "이 기기의 랭킹 기록을 모두 지웁니다.", "초기화")) { await resetScores([]); localStorage.removeItem("vl.best"); toast("초기화했습니다"); } };
+}
+
+// ── 선생님 관리판: 1~11반 링크·QR·기록을 한곳에서 ──
+// 모든 반이 같은 관리 키를 써서, 통합 관리 링크 하나로 어느 기기에서든 관리판을 열 수 있음
+const HUB = "vl.hub";
+const loadHub = () => { try { return JSON.parse(localStorage.getItem(HUB)) || null; } catch { return null; } };
+const saveHub = (h) => localStorage.setItem(HUB, JSON.stringify(h));
+const siteBase = () => location.origin + location.pathname;
+const studentLink = (id) => `${siteBase()}?room=${id}`;
+const hubLink = (h) => `${siteBase()}#hub=${h.key}${Object.entries(h.rooms).map(([k, id]) => `~${k}.${id}`).join("")}`;
+function hubFromHash() {
+  const m = /[#&]hub=([0-9a-f]{32,})((?:~\d{1,2}\.[0-9a-f]{8,})*)/.exec(location.hash);
+  if (!m) return null;
+  const rooms = {};
+  m[2].split("~").filter(Boolean).forEach((x) => { const [k, id] = x.split("."); if (+k >= 1 && +k <= MAX_CLS) rooms[k] = id; });
+  return { key: m[1], rooms };
+}
+const newKey = () => [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, "0")).join("");
+
+function hubView(m, head, bind) {
+  let hub = loadHub();
+  const counts = {}, unsubs = [];
+  const stopAll = () => { unsubs.splice(0).forEach((u) => u && u()); };
+  m.onclose = stopAll;
+
+  function grid() {
+    stopAll();
+    const made = hub ? Object.keys(hub.rooms).length : 0;
+    m.box.innerHTML = `${head}
+      <p class="hub-intro">반마다 학생용 링크(QR)가 따로 있습니다. 그 링크로 들어온 학생은 반이 고정되고 이름만 입력하면 됩니다.</p>
+      <div class="hub-grid">${Array.from({ length: MAX_CLS }, (_, i) => i + 1).map((k) => hub?.rooms[k]
+        ? `<button class="hub-tile on" data-k="${k}"><b>${k}반</b><small id="hc-${k}">참여 -</small></button>`
+        : `<button class="hub-tile" data-mk="${k}"><b>${k}반</b><small>링크 만들기</small></button>`).join("")}</div>
+      ${made < MAX_CLS ? `<button class="btn primary" id="mkall">${made ? "남은 반 링크 모두 만들기" : "1~" + MAX_CLS + "반 링크 한 번에 만들기"}</button>` : ""}
+      ${hub && made ? `<div class="linkbox secret"><small>통합 관리 링크. 다른 기기(교무실 PC 등)에서 이 관리판을 열 때 씁니다. 학생에게 알려 주지 마세요.</small><input readonly value="${esc(hubLink(hub))}"><button class="btn" data-copy="${esc(hubLink(hub))}">통합 관리 링크 복사</button></div>` : ""}`;
+    bind(); copyBtns(m.box);
+    m.box.querySelectorAll("[data-k]").forEach((b) => (b.onclick = () => classView(+b.dataset.k)));
+    m.box.querySelectorAll("[data-mk]").forEach((b) => (b.onclick = () => make([+b.dataset.mk], b)));
+    const all = $("#mkall", m.box);
+    if (all) all.onclick = () => make(Array.from({ length: MAX_CLS }, (_, i) => i + 1).filter((k) => !hub?.rooms[k]), all);
+    // 반별 참여 인원 (실시간)
+    if (hub) Object.entries(hub.rooms).forEach(([k, id]) => unsubs.push(watchRoom(id, (l) => {
+      counts[k] = new Set(l.map((x) => x.uid || x.nick)).size;
+      const n = document.getElementById("hc-" + k); if (n) n.textContent = `${counts[k]}명 참여`;
+    })));
+  }
+
+  async function make(list, btn) {
+    if (!list.length) return;
+    if (!hub) hub = { key: newKey(), rooms: {} };
+    btn.disabled = true;
+    try {
+      for (const k of list) {
+        btn.querySelector("small") ? (btn.querySelector("small").textContent = "만드는 중") : (btn.textContent = `${k}반 만드는 중`);
+        const r = await createRoom(`1학년 ${k}반`, hub.key);
+        hub.rooms[k] = r.id; saveHub(hub);
+      }
+      toast(list.length > 1 ? `${list.length}개 반 링크를 만들었습니다` : `${list[0]}반 링크를 만들었습니다`);
+    } catch (err) { console.warn(err); toast("링크를 만들지 못했습니다: " + (err.message || err)); }
+    grid();
+  }
+
+  function classView(k) {
+    stopAll();
+    const id = hub.rooms[k], link = studentLink(id), name = `1학년 ${k}반`;
+    m.box.innerHTML = `<div class="rk-head"><button class="icon-btn back" data-back aria-label="뒤로">‹</button><h2>${name}</h2><button class="icon-btn" data-x>✕</button></div>
+      <div class="linkbox"><small>학생용 링크</small><div class="qr" id="qr"></div>
+        <div class="row"><button class="btn" id="big">QR 크게 보기</button><button class="btn" data-copy="${esc(link)}">링크 복사</button></div></div>
+      <h3>기록 관리</h3>
+      <div class="tabs">${ORDER.map((s) => `<button data-t="${s}" class="c-${STAGES[s].color}">${STAGES[s].lv}</button>`).join("")}</div>
+      <div class="mg-list" id="mg"></div>
+      <button class="btn danger" id="reset">${name} 기록 모두 지우기</button>`;
+    bind(); copyBtns(m.box); qr($("#qr", m.box), link);
+    m.box.querySelector("[data-back]").onclick = grid;
+    $("#big", m.box).onclick = () => bigQR(name, link);
+    let admin = null;
+    const asAdmin = () => (admin ||= claimRoomAdmin(id, hub.key));
+    let cur = "clock", data = [];
+    const draw = () => {
+      m.box.querySelectorAll("[data-t]").forEach((b) => b.classList.toggle("on", b.dataset.t === cur));
+      const arr = sortStage(data, cur, null);
+      $("#mg", m.box).innerHTML = arr.length ? arr.map((x, i) => `<div class="mg-row"><span>${i + 1}</span><b>${esc(x.nick)}</b><span>${x.score.toLocaleString()}</span><button data-del="${esc(x.id)}">삭제</button></div>`).join("") : `<div class="rk-empty">기록 없음</div>`;
+      m.box.querySelectorAll("[data-del]").forEach((b) => (b.onclick = async () => {
+        if (!(await confirmBox("기록 삭제", "이 기록을 지울까요?", "삭제"))) return;
+        try { b.disabled = true; b.textContent = "삭제 중"; await asAdmin(); await deleteRoomScore(id, b.dataset.del); toast("삭제했습니다"); } catch (e) { console.warn(e); toast("삭제하지 못했습니다"); }
+      }));
+    };
+    m.box.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { cur = b.dataset.t; draw(); }));
+    unsubs.push(watchRoom(id, (l) => { data = l; draw(); }));
+    $("#reset", m.box).onclick = async () => {
+      if (!(await confirmBox(`${name} 초기화`, "이 반의 기록을 모두 지웁니다. 되돌릴 수 없습니다.", "초기화"))) return;
+      try { await asAdmin(); await resetRoom(id, data.map((x) => x.id)); toast("초기화했습니다"); } catch (e) { console.warn(e); toast("초기화하지 못했습니다"); }
+    };
+    draw();
+  }
+
+  grid();
+}
+
+function bigQR(name, link) {
+  const o = el("div", { class: "qr-big" });
+  o.innerHTML = `<b>${esc(name)}</b><div class="qr" id="qrb"></div><small>휴대폰 카메라로 찍어 들어오세요</small><button class="btn ghost">닫기</button>`;
+  document.body.append(o);
+  qr(o.querySelector("#qrb"), link);
+  o.querySelector("button").onclick = () => o.remove();
 }
 
 async function qr(node, text) {
@@ -473,7 +555,15 @@ function art(k) {
 // ── 시작 ──
 (async function boot() {
     await initNet();
+  // 통합 관리 링크로 열면 이 기기에 관리판을 저장하고 주소에서 키를 지움
+  const hh = hubFromHash();
+  if (hh) {
+    const cur = loadHub();
+    saveHub(cur && cur.key === hh.key ? { key: hh.key, rooms: { ...cur.rooms, ...hh.rooms } } : hh);
+    history.replaceState(null, "", location.pathname + location.search);
+  }
   home();
+  if (hh && net.mode === "cloud") teacher();
   // 첫 로딩 화면: 글꼴 + 홈 3D가 준비되면(최대 4초) 사라짐
   const bootEl = document.getElementById("boot");
   if (bootEl) {
