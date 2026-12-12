@@ -10,7 +10,6 @@ const TIERS = [
   { n: 1, lv: [4], sec: 29, name: "보스 시계 (빈칸 2개)" },
 ];
 const TOTAL = TIERS.reduce((a, t) => a + t.n, 0);
-const FX_LABEL = { now: "지금 이 순간", perf: "과거에서 지금까지", past: "과거 한 시점", back2: "과거보다 더 과거", mirror: "현실과 반대 (가정)", ques: "과거에 대한 추측·후회", gear: "톱니가 거꾸로 (수동)" };
 const PATTERNS = ["fountain", "ring", "spiral"];
 const TAU = Math.PI * 2;
 
@@ -24,7 +23,7 @@ export function start(root, api) {
   const svgNS = "http://www.w3.org/2000/svg";
   const ring = document.createElementNS(svgNS, "svg"); ring.setAttribute("class", "ck-ring");
   ring.innerHTML = `<circle class="bg"/><circle class="fg"/><g class="badge"><circle r="17"/><text text-anchor="middle" dominant-baseline="central"></text></g>`;
-  const stage = el("div", { class: "ck-stage" }, el("canvas", { id: "ck-cv" }), ring, el("div", { class: "ck-fxlabel", id: "ck-fxl" }), el("div", { class: "ck-frozen", id: "ck-frozen" }, "TIME STOPPED"));
+  const stage = el("div", { class: "ck-stage" }, el("canvas", { id: "ck-cv" }), ring, el("div", { class: "ck-frozen", id: "ck-frozen" }, "TIME STOPPED"));
   const card = el("div", { class: "ck-card" }, el("div", { class: "ck-tag", id: "ck-tag" }), el("div", { class: "ck-sent", id: "ck-sent" }));
   const opts = el("div", { class: "ck-opts", id: "ck-opts" });
   const fb = el("div", { class: "ck-fb hidden", id: "ck-fb" });
@@ -72,7 +71,7 @@ export function start(root, api) {
   // ── 상태 ──
   const used = new Set();
   const typeCnt = {};
-  let solved = 0, score = 0, answered = 0, correct = 0, asked = 0, streak = 0, tierNo = -1, labT = 0;
+  let solved = 0, score = 0, answered = 0, correct = 0, asked = 0, streak = 0, tierNo = -1;
   const wrongs = [];
   const t0 = performance.now();
   let q = null, qStart = 0, qSec = 26, phase = "idle", raf = 0, alive = true;
@@ -156,12 +155,6 @@ export function start(root, api) {
   }
 
   function playFx(fx, o = {}) {
-    // 문구: 시제 의미
-    const lab = $("#ck-fxl");
-    lab.textContent = FX_LABEL[fx] || "";
-    lab.className = `ck-fxlabel show fx-${fx}`;
-    clearTimeout(labT); labT = setTimeout(() => lab.classList.remove("show"), 1700);
-
     S.run = 1;
     const h0 = S.hourA, m0 = S.minA;
     let h1 = h0, m1 = m0;
