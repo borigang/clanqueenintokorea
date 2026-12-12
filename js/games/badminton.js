@@ -70,28 +70,17 @@ export function start(root, api) {
   const showDriver = setTimeout(() => { if (!human) opp.body.visible = true; }, 7000);
   loadHuman().then((h) => { if (!alive) return; clearTimeout(showDriver); human = rigHuman(h, opp); }).catch((e) => { console.warn("human", e); opp.body.visible = true; });
 
-  // 1인칭 팔 + 라켓: 어깨(fp)에서 팔뚝이 앞으로 뻗고, 손목(wrist)에 라켓을 쥔다.
-  // 스윙은 어깨 회전(pitch·yaw·roll)과 손목 꺾임으로 만든다.
-  const fp = new THREE.Group(); fp.rotation.order = "YXZ";
-  const skin = new THREE.MeshStandardMaterial({ color: "#d9a682", roughness: 0.6 });
-  const armGeo = new THREE.CylinderGeometry(0.03, 0.044, ARM, 16); armGeo.rotateX(-Math.PI / 2); armGeo.translate(0, 0, -ARM / 2);
-  const forearm = new THREE.Mesh(armGeo, skin);
-  const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.044, 16, 10), skin);
-  const wrist = new THREE.Group(); wrist.position.z = -ARM; wrist.rotation.order = "XZY";
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.05, 16).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: "#ffc93c", roughness: 0.7 }));
-  band.position.z = -ARM + 0.05;
-  const fist = new THREE.Mesh(new THREE.SphereGeometry(0.036, 18, 12), skin); fist.scale.set(1, 1.3, 1.1); fist.position.set(0, 0.03, -0.01);
-  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.013, 0.035, 4, 8), skin); thumb.position.set(-0.03, 0.05, -0.03); thumb.rotation.z = 0.5;
-  const myRacket = makeRacket("#ffc93c"); myRacket.position.y = -0.04;
-  wrist.add(myRacket, fist, thumb);
-  fp.add(forearm, elbow, band, wrist);
+  // 1인칭 라켓
+  const fp = new THREE.Group();
+  const myRacket = makeRacket("#ffc93c");
+  const hand = new THREE.Mesh(new THREE.CapsuleGeometry(0.035, 0.12, 8, 20), new THREE.MeshPhysicalMaterial({ color: "#e9eaee", roughness: 0.6, sheen: 0.8, sheenColor: new THREE.Color("#ffffff") }));
+  hand.position.set(0, 0.08, 0); hand.rotation.z = 0.2;
+  const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.3, 8, 20), new THREE.MeshPhysicalMaterial({ color: "#1c2029", roughness: 0.75, sheen: 1, sheenColor: new THREE.Color("#8a93a8"), sheenRoughness: 0.5 }));
+  forearm.position.set(0.04, -0.12, 0.02); forearm.rotation.z = 0.5;
+  fp.add(myRacket, hand, forearm);
   camera.add(fp);
-  const fpCur = clonePose(FP_IDLE);
-  const applyFP = (P) => {
-    fp.position.set(FP_ANCHOR.x, FP_ANCHOR.y, FP_ANCHOR.z - P.r.z);
-    fp.rotation.set(P.p.x, P.p.y, P.p.z);
-    wrist.rotation.set(P.r.x, 0, P.r.y);
-  };
+  fp.scale.setScalar(0.72);
+  const fpCur = FP(0.12, -0.38, -0.8, -0.15, 0.2, -0.15);
 
   // 셔틀콕
   const shuttle = makeShuttle();
@@ -405,10 +394,10 @@ export function start(root, api) {
       if (myMot.u >= 1) myMot = null;
     } else {
       const tgt = lerpPose(FP_IDLE, FP_PREP[myPrep], ease.inOut(clamp(ready, 0, 1)));
-      tgt.p.z += Math.sin(T * 2) * 0.03 * (1 - ready); tgt.p.x += Math.sin(now / 420) * 0.02;
+      tgt.r.z += Math.sin(T * 2) * 0.03 * (1 - ready); tgt.p.y += Math.sin(now / 420) * 0.006;
       copyPose(fpCur, lerpPose(fpCur, tgt, Math.min(1, rdt * 9)));
     }
-    applyFP(fpCur);
+    fp.position.copy(fpCur.p); fp.rotation.set(fpCur.r.x, fpCur.r.y, fpCur.r.z);
     camRoll = lerp(camRoll, 0, rdt * 2.5);
 
     // 카메라: 발놀림 + 슬로우모션 줌
@@ -526,9 +515,8 @@ const REACT = {
   flinch: { dur: 0.45, keys: [K(0), K(0.4, { lean: -0.3, rx: -1.5, re: -1.9, lx: -1.9, lz: 0.2, y: -0.12, tw: 0.3 }), K(1, { lean: -0.2, rx: -1.3, re: -1.7, lx: -1.7, y: -0.08, tw: 0.2 })] },
 };
 
-// 1인칭 자세: p = 어깨 회전 (pitch 위로+, yaw 왼쪽+, roll 왼쪽으로 눕힘+), r = (손목 앞뒤 꺾임 뒤로+, 손목 옆 꺾임, 앞으로 내민 거리)
-const ARM = 0.5, FP_ANCHOR = new THREE.Vector3(0.2, -0.55, -0.1);
-const FP = (pitch, yaw, roll, wx, wz = 0, reach = 0) => ({ p: new THREE.Vector3(pitch, yaw, roll), r: new THREE.Vector3(wx, wz, reach) });
+// 1인칭 라켓 자세 (카메라 기준 위치 p · 회전 r)
+const FP = (px, py, pz, rx, ry, rz) => ({ p: new THREE.Vector3(px, py, pz), r: new THREE.Vector3(rx, ry, rz) });
 const clonePose = (a) => ({ p: a.p.clone(), r: a.r.clone() });
 const copyPose = (a, b) => { a.p.copy(b.p); a.r.copy(b.r); return a; };
 const lerpPose = (a, b, t) => ({ p: a.p.clone().lerp(b.p, t), r: a.r.clone().lerp(b.r, t) });
@@ -537,38 +525,38 @@ function sampleFP(keys, u) {
   const [u0, a] = keys[i], [u1, b] = keys[i + 1];
   return lerpPose(a, b, smooth(clamp((u - u0) / Math.max(1e-6, u1 - u0), 0, 1)));
 }
-const FP_IDLE = FP(0.55, 0.1, -0.05, -1.25); // 라켓을 오른쪽에 세워 든 기본 자세
+const FP_IDLE = FP(0.12, -0.38, -0.8, -0.15, 0.2, -0.15);  // 라켓을 오른쪽에 세워 든 기본 자세
 const FP_PREP = {
-  high: FP(0.8, 0.32, -0.05, -1.05),     // 머리 위로 들어 올린 오버헤드 준비
-  flat: FP(0.5, 0.15, -0.7, -1.0),       // 라켓을 옆으로 눕힌 드라이브 준비
-  net: FP(0.5, 0.25, 0.1, -1.5, 0, 0.1), // 네트 앞에서 라켓 면을 앞으로 내민 자세
+  high: FP(0.07, -0.32, -0.8, 0.0, 0.15, -0.1),   // 라켓을 들어 올린 오버헤드 준비
+  flat: FP(0.18, -0.35, -0.78, -0.1, 0.4, -0.5),   // 오른쪽으로 당긴 드라이브 준비
+  net: FP(0.06, -0.3, -0.85, -0.4, 0.1, 0.0),       // 네트 앞에서 라켓 면을 앞으로 내민 자세
 };
-const FP_WHIFF = FP(0.2, 0.5, 0.5, -1.6);
+const FP_WHIFF = FP(0.5, -0.8, -0.6, 0.5, 0.4, -1.2);
 const MY = {
   smash: { label: "SMASH!", cls: "k-smash", power: 1.1, dur: 0.62, hit: 0.42, roll: -0.06, jump: 0.12, react: "dive",
-    keys: [[0], [0.25, FP(0.95, 0.05, -0.2, -0.4)], [0.42, FP(1.0, 0.3, 0, -1.9, 0, 0.15)], [0.66, FP(0.55, 0.5, 0.3, -1.6, 0, 0.1)], [1, FP_IDLE]],
+    keys: [[0], [0.25, FP(0.18, -0.12, -0.6, 0.9, 0.25, -0.4)], [0.42, FP(0.08, -0.05, -0.9, -0.4, 0, 0.05)], [0.66, FP(-0.05, -0.55, -0.85, -1.3, -0.2, 0.5)], [1, FP_IDLE]],
     out: { dx: 2.3, z: 9.8, peak: 0.1, dur: 0.38 } },
   jump: { label: "JUMP SMASH!!", cls: "k-jump", power: 1.7, dur: 0.85, hit: 0.5, roll: -0.1, jump: 0.42, react: "dive",
-    keys: [[0], [0.3, FP(1.05, 0.0, -0.25, -0.2)], [0.5, FP(1.05, 0.3, 0, -2.0, 0, 0.2)], [0.72, FP(0.4, 0.6, 0.4, -1.6, 0, 0.1)], [1, FP_IDLE]],
+    keys: [[0], [0.3, FP(0.2, -0.08, -0.55, 1.0, 0.3, -0.45)], [0.5, FP(0.06, 0.0, -0.95, -0.5, 0, 0.1)], [0.72, FP(-0.08, -0.6, -0.85, -1.4, -0.25, 0.6)], [1, FP_IDLE]],
     out: { dx: 2.5, z: 9.4, peak: 0.05, dur: 0.3 } },
   clear: { label: "CLEAR!", cls: "k-clear", power: 0.55, dur: 0.7, hit: 0.42, roll: -0.03, react: "back",
-    keys: [[0], [0.25, FP(0.95, 0.05, -0.2, -0.3)], [0.42, FP(1.05, 0.25, 0, -1.6, 0, 0.15)], [0.7, FP(0.85, 0.35, 0.1, -1.5)], [1, FP_IDLE]],
+    keys: [[0], [0.25, FP(0.18, -0.12, -0.6, 0.8, 0.25, -0.4)], [0.42, FP(0.08, -0.02, -0.9, -0.2, 0, 0.05)], [0.7, FP(0.0, -0.3, -0.9, -0.9, -0.1, 0.3)], [1, FP_IDLE]],
     out: { dx: 1.8, z: 13.6, peak: 3.6, dur: 1.45 } },
   drop: { label: "DROP SHOT!", cls: "k-drop", power: 0.3, dur: 0.78, hit: 0.5, react: "fwd",
-    keys: [[0], [0.3, FP(0.95, 0.05, -0.2, -0.4)], [0.5, FP(1.0, 0.25, 0, -1.7, 0, 0.1)], [0.7, FP(0.8, 0.3, 0.1, -1.7, 0, 0.15)], [1, FP_IDLE]],
+    keys: [[0], [0.3, FP(0.18, -0.12, -0.6, 0.8, 0.25, -0.4)], [0.5, FP(0.08, -0.05, -0.9, -0.5, 0, 0.05)], [0.7, FP(0.06, -0.25, -0.95, -0.8, 0, 0.15)], [1, FP_IDLE]],
     out: { dx: 1.5, z: 7.6, peak: 0.5, dur: 0.95 } },
   drive: { label: "DRIVE!", cls: "k-drive", power: 0.9, dur: 0.5, hit: 0.4, roll: 0.05, react: "dive",
-    keys: [[0], [0.2, FP(0.5, 0.0, -0.9, -0.8)], [0.4, FP(0.45, 0.35, -0.6, -1.2, 0, 0.2)], [0.65, FP(0.5, 0.6, 0.1, -1.4)], [1, FP_IDLE]],
+    keys: [[0], [0.2, FP(0.22, -0.32, -0.75, -0.1, 0.5, -0.6)], [0.4, FP(0.06, -0.3, -0.9, -0.3, 0, -0.35)], [0.65, FP(-0.1, -0.4, -0.85, -0.3, -0.4, 0.35)], [1, FP_IDLE]],
     out: { dx: 2.6, z: 11.5, peak: 0.15, dur: 0.48 } },
   // 헤어핀 넷샷: 네트 앞에 떨어진 셔틀콕을 살짝 들어 올려 네트 바로 너머로 떨어뜨린다
   net: { label: "NET SHOT!", cls: "k-drop", power: 0.35, dur: 0.7, hit: 0.45, react: "fwd",
-    keys: [[0], [0.25, FP(0.45, 0.25, 0.1, -1.75, 0, 0.12)], [0.45, FP(0.55, 0.25, 0.1, -1.4, 0, 0.25)], [0.7, FP(0.65, 0.25, 0.1, -1.2, 0, 0.2)], [1, FP_IDLE]],
+    keys: [[0], [0.25, FP(0.06, -0.38, -0.85, -0.7, 0.1, 0)], [0.45, FP(0.04, -0.3, -1.0, -0.4, 0, 0)], [0.7, FP(0.03, -0.25, -0.95, -0.15, 0, 0.05)], [1, FP_IDLE]],
     out: { dx: 1.3, z: 7.5, peak: 0.35, dur: 0.95 } },
   lift: { label: "LIFT!", cls: "k-clear", power: 0.4, dur: 0.72, hit: 0.45, react: "back",
-    keys: [[0], [0.25, FP(0.25, 0.15, 0.1, -2.3)], [0.45, FP(0.3, 0.2, 0.2, -1.9, 0, 0.15)], [0.72, FP(0.9, 0.2, 0.05, -1.4)], [1, FP_IDLE]],
+    keys: [[0], [0.25, FP(0.12, -0.6, -0.7, -1.2, 0.3, -0.2)], [0.45, FP(0.05, -0.45, -0.95, -0.9, 0, 0)], [0.72, FP(0.0, -0.1, -0.9, 0.5, -0.1, 0.2)], [1, FP_IDLE]],
     out: { dx: 1.6, z: 13.6, peak: 4.2, dur: 1.6 } },
   whiff: { dur: 0.95, hit: 9, roll: 0.06,
-    keys: [[0], [0.3, FP(0.95, 0.05, -0.2, -0.4)], [0.6, FP_WHIFF], [1, FP_IDLE]] },
+    keys: [[0], [0.3, FP(0.18, -0.12, -0.6, 0.9, 0.25, -0.4)], [0.6, FP_WHIFF], [1, FP_IDLE]] },
 };
 
 // ────────────────────────── 월드 ──────────────────────────
