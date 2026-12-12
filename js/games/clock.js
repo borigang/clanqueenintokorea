@@ -7,7 +7,7 @@ const TIERS = [
   { n: 5, lv: [1], sec: 11, name: "기본 시계" },
   { n: 5, lv: [2], sec: 10, name: "응용 시계" },
   { n: 4, lv: [3], sec: 9, name: "고난도 시계" },
-  { n: 1, lv: [4], sec: 14, name: "보스 시계 · 빈칸 두 개" },
+  { n: 1, lv: [4], sec: 14, name: "보스 시계 (빈칸 2개)" },
 ];
 const TOTAL = TIERS.reduce((a, t) => a + t.n, 0);
 const FX_LABEL = { now: "▶ 지금 이 순간", perf: "⟳ 과거 → 지금까지", past: "⟲ 과거 한 시점", back2: "⟲⟲ 과거의 과거", mirror: "⇋ 현실의 반대 (가정)", ques: "? 과거에 대한 추측·후회", gear: "⚙ 거꾸로 맞물린 톱니 (수동)" };
@@ -94,7 +94,7 @@ export function start(root, api) {
     typeCnt[q.p] = (typeCnt[q.p] || 0) + 1; used.add(q); asked++;
     qSec = t.sec;
     $("#ck-n").textContent = Math.min(solved + 1, TOTAL);
-    $("#ck-tag").innerHTML = `<span class="tier">${t.lv[0] === 4 ? "🔔 BOSS" : t.name}</span>`;
+    $("#ck-tag").innerHTML = `<span class="tier">${t.lv[0] === 4 ? "BOSS" : t.name}</span>`;
     $("#ck-sent").innerHTML = richSentence(q.s);
     const box = $("#ck-opts"); box.innerHTML = ""; box.classList.remove("hidden");
     $("#ck-fb").classList.add("hidden");
@@ -139,9 +139,9 @@ export function start(root, api) {
     $("#ck-sent").innerHTML = richSentence(q.s, { blank: q.o[0].split(" / "), clue: q.k });
     const f = $("#ck-fb"); f.innerHTML = "";
     f.append(
-      el("div", { class: "fb-h" }, el("b", {}, timeout ? "⏱ 시간 초과!" : "덜컹! 톱니가 어긋났어요"), el("span", {}, "정답 ", el("em", {}, q.o[0]))),
-      el("p", { class: "fb-e" }, el("span", { class: "fb-k" }, "단서 · " + q.k), " ", q.e),
-      el("button", { class: "btn primary", onclick: () => { f.classList.add("hidden"); S.jam = 0; S.run = 1; nextQ(); } }, "다음 시계 ▶"));
+      el("div", { class: "fb-h" }, el("b", {}, timeout ? "시간 초과" : "톱니가 어긋났습니다"), el("span", {}, "정답 ", el("em", {}, q.o[0]))),
+      el("p", { class: "fb-e" }, el("span", { class: "fb-k" }, "단서: " + q.k), " ", q.e),
+      el("button", { class: "btn primary", onclick: () => { f.classList.add("hidden"); S.jam = 0; S.run = 1; nextQ(); } }, "다음 시계"));
     setTimeout(() => { if (!alive) return; $("#ck-opts").classList.add("hidden"); f.classList.remove("hidden"); }, 650);
   }
 

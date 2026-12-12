@@ -73,7 +73,7 @@ export function start(root, api) {
     limit = Math.max(5, 8 - me * 0.3);
     sfx.slow(); buzz(15);
     $("#bd-sent").innerHTML = richSentence(q.s);
-    $("#bd-q").innerHTML = `<b>${q.w.w}</b> 은(는) 여기서 무슨 뜻?`;
+    $("#bd-q").innerHTML = `여기서 <b>${q.w.w}</b>의 뜻은?`;
     const box = $("#bd-opts"); box.innerHTML = "";
     shuffle(q.w.m.map((m, i) => ({ m, i }))).forEach((o, k) =>
       box.append(el("button", { class: "mbtn", style: { animationDelay: k * 70 + "ms" }, onclick: (e) => answer(o.i, e.currentTarget) }, o.m)));
@@ -123,8 +123,8 @@ export function start(root, api) {
   function end() {
     if (!alive) return;
     const won = me >= WIN;
-    if (won) { score += RULE.clear; sfx.win(); showBanner("🏆 승리!", "good"); }
-    else { sfx.lose(); showBanner("패배…", "bad"); }
+    if (won) { score += RULE.clear; sfx.win(); showBanner("승리", "good"); }
+    else { sfx.lose(); showBanner("패배", "bad"); }
     $("#bd-score").textContent = score;
     alive = false;
     setTimeout(() => api.finish({ stage: "bad", score, correct, total: answered, timeMs: performance.now() - t0, cleared: won, wrongs, extra: `${me} : ${op} ${won ? "승리" : "패배"}`, words: words.map((w) => w.w) }), 1300);

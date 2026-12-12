@@ -214,7 +214,7 @@ export function start(root, api) {
     limit = Math.max(5, 8 - me * 0.3);
     sfx.slow(); buzz(15);
     $("#bd-sent").innerHTML = richSentence(q.s);
-    $("#bd-q").innerHTML = `<b>${q.w.w}</b> 은(는) 여기서 무슨 뜻?`;
+    $("#bd-q").innerHTML = `여기서 <b>${q.w.w}</b>의 뜻은?`;
     const box = $("#bd-opts"); box.innerHTML = "";
     shuffle(q.w.m.map((m, i) => ({ m, i }))).forEach((o, k) =>
       box.append(el("button", { class: "mbtn", style: { animationDelay: 120 + k * 70 + "ms" }, onclick: (e) => answer(o.i, e.currentTarget) }, o.m)));
@@ -297,8 +297,8 @@ export function start(root, api) {
   function end() {
     if (ended) return; ended = true;
     const won = me >= WIN;
-    if (won) { score += RULE.clear; sfx.win(); showBanner("🏆 승리!", "good"); crowdCheer = 4; confetti = true; }
-    else { sfx.lose(); showBanner("패배…", "bad"); O.cheer = 2; }
+    if (won) { score += RULE.clear; sfx.win(); showBanner("승리", "good"); crowdCheer = 4; confetti = true; }
+    else { sfx.lose(); showBanner("패배", "bad"); O.cheer = 2; }
     $("#bd-score").textContent = score;
     setTimeout(() => { alive = false; api.finish({ stage: "bad", score, correct, total: answered, timeMs: performance.now() - t0, cleared: won, wrongs, extra: `${me} : ${op} ${won ? "승리" : "패배"}`, words: words.map((w) => w.w) }); }, 1900);
   }
@@ -484,9 +484,9 @@ const overhead = (w = {}, c = {}, f = {}) => [
   K(1),
 ];
 const OPP = {
-  clear: { tag: "상대 · 하이 클리어", keys: overhead({}, { lean: -0.1, rx: -3.0 }, { rx: -1.0, lean: 0.15 }), dur: 0.95, hit: 0.5, sh: { y: 1.3, z: 0.1, peak: 2.6, dur: 1.55, fz: 0.78 }, prep: "high", cam: { dy: 0, dz: -0.3 }, replies: [["smash", 5], ["clear", 2], ["drop", 3]] },
-  smash: { tag: "상대 · 점프 스매시!", keys: [K(0), K(0.3, { rx: -3.35, rz: 0.55, re: -2.0, lx: -2.7, tw: 0.75, lean: -0.2, y: -0.22, lg: 0.6 }), K(0.42, { rx: -3.4, re: -1.6, lx: -2.4, tw: 0.5, lean: -0.25, y: 0.38, lg: -0.5 }), K(0.5, { rx: -2.75, rz: 0.05, re: 0, lx: -0.5, tw: -0.2, lean: 0.15, y: 0.48, lg: -0.5 }), K(0.72, { rx: -0.2, rz: -0.6, re: -0.3, lx: -0.3, lz: -0.6, tw: -0.7, lean: 0.55, y: -0.12, lg: 0.5 }), K(1)], dur: 1.05, hit: 0.5, sh: { y: 1.05, z: 0.5, peak: 0.05, dur: 0.72, fz: 0.62 }, prep: "flat", cam: { dy: -0.18, dz: 0 }, replies: [["drive", 6], ["drop", 4]] },
-  drop: { tag: "상대 · 드롭샷", keys: overhead({}, { re: -0.3 }, { rx: -1.7, rz: -0.2, tw: -0.3, lean: 0.15 }), dur: 1.1, hit: 0.5, sh: { y: 0.1, z: 4.5, peak: 0.9, dur: 1.3, fz: 0.78 }, prep: "net", cam: { dy: -0.22, dz: 3.1 }, replies: [["kill", 6], ["lift", 4]] },
+  clear: { tag: "상대 하이 클리어", keys: overhead({}, { lean: -0.1, rx: -3.0 }, { rx: -1.0, lean: 0.15 }), dur: 0.95, hit: 0.5, sh: { y: 1.3, z: 0.1, peak: 2.6, dur: 1.55, fz: 0.78 }, prep: "high", cam: { dy: 0, dz: -0.3 }, replies: [["smash", 5], ["clear", 2], ["drop", 3]] },
+  smash: { tag: "상대 점프 스매시", keys: [K(0), K(0.3, { rx: -3.35, rz: 0.55, re: -2.0, lx: -2.7, tw: 0.75, lean: -0.2, y: -0.22, lg: 0.6 }), K(0.42, { rx: -3.4, re: -1.6, lx: -2.4, tw: 0.5, lean: -0.25, y: 0.38, lg: -0.5 }), K(0.5, { rx: -2.75, rz: 0.05, re: 0, lx: -0.5, tw: -0.2, lean: 0.15, y: 0.48, lg: -0.5 }), K(0.72, { rx: -0.2, rz: -0.6, re: -0.3, lx: -0.3, lz: -0.6, tw: -0.7, lean: 0.55, y: -0.12, lg: 0.5 }), K(1)], dur: 1.05, hit: 0.5, sh: { y: 1.05, z: 0.5, peak: 0.05, dur: 0.72, fz: 0.62 }, prep: "flat", cam: { dy: -0.18, dz: 0 }, replies: [["drive", 6], ["drop", 4]] },
+  drop: { tag: "상대 드롭샷", keys: overhead({}, { re: -0.3 }, { rx: -1.7, rz: -0.2, tw: -0.3, lean: 0.15 }), dur: 1.1, hit: 0.5, sh: { y: 0.1, z: 4.5, peak: 0.9, dur: 1.3, fz: 0.78 }, prep: "net", cam: { dy: -0.22, dz: 3.1 }, replies: [["kill", 6], ["lift", 4]] },
   serve: { tag: "", keys: [K(0, { rx: -0.5, re: -0.2, lx: -1.3, lz: 0.3, tw: 0.2 }), K(0.38, { rx: 0.9, re: -0.3, lx: -1.2, lz: 0.3, tw: 0.45, lean: 0.1, lg: 0.3 }), K(0.55, { rx: -0.9, re: -0.4, lx: -0.4, tw: -0.1, lean: 0.05, lg: 0.3 }), K(0.78, { rx: -2.6, re: -1.0, lx: -0.3, tw: -0.35 }), K(1)], dur: 1.25, hit: 0.55, sh: { y: 1.3, z: 0.1, peak: 2.9, dur: 1.6, fz: 0.78 }, prep: "high", cam: { dy: 0, dz: -0.25 }, replies: [["smash", 5], ["clear", 2], ["drop", 3]] },
 };
 // 내 샷에 대한 상대 반응 (끝 자세 유지)

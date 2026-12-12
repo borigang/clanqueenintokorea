@@ -37,7 +37,7 @@ export async function initNet() {
     net.mode = "cloud";
     if (net.roomId) {
       const snap = await fs.getDoc(fs.doc(fb.db, "rooms", net.roomId));
-      if (!snap.exists()) { net.error = "존재하지 않는 반 링크예요."; net.roomId = null; }
+      if (!snap.exists()) { net.error = "없는 반 링크입니다."; net.roomId = null; }
       else {
         net.roomName = snap.data().name;
         if (net.manageKey) await claimAdmin();
@@ -45,7 +45,7 @@ export async function initNet() {
     }
   } catch (e) {
     console.warn("Firebase 연결 실패 → 로컬 모드", e);
-    net.mode = "local"; net.uid = localId(); net.error = "온라인 랭킹 서버에 연결하지 못해 이 기기에만 저장돼요.";
+    net.mode = "local"; net.uid = localId(); net.error = "랭킹 서버에 연결하지 못해 기록을 이 기기에만 저장합니다.";
   }
   return net;
 }
@@ -57,11 +57,11 @@ async function claimAdmin() {
     const s = await fs.getDoc(ref);
     if (!s.exists()) await fs.setDoc(ref, { k: net.manageKey });
     net.isAdmin = true;
-  } catch (e) { console.warn(e); net.isAdmin = false; net.error = "관리 키가 올바르지 않아요."; }
+  } catch (e) { console.warn(e); net.isAdmin = false; net.error = "관리 키가 올바르지 않습니다."; }
 }
 
 export async function createRoom(name) {
-  if (net.mode !== "cloud") throw new Error("Firebase 설정이 필요해요.");
+  if (net.mode !== "cloud") throw new Error("Firebase 설정이 필요합니다.");
   const { fs, db } = fb;
   const id = rid(12), key = rid(24);
   const b = fs.writeBatch(db);

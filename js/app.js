@@ -3,39 +3,39 @@ import { net, initNet, createRoom, submitScore, watchScores, myScoreId, deleteSc
 
 // 화질 설정 (gfx.js와 같은 저장 키)
 const lowQ = () => { try { return localStorage.getItem("vl-quality") === "low" || !!sessionStorage.getItem("vl-autolow"); } catch { return false; } };
-const Q_LABEL = { auto: "⚡ 자동", high: "✨ 고화질", low: "🔋 저사양" };
+const Q_LABEL = { auto: "화질 자동", high: "화질 높음", low: "화질 낮음" };
 const qPref = () => { try { return localStorage.getItem("vl-quality") || "auto"; } catch { return "auto"; } };
 
 let heroReady = Promise.resolve();
 const STAGES = {
   clock: {
-    lv: "초급", color: "green", emoji: "🕰️", name: "시간을 맞추는 시계공", theme: "시제 · 동사 형태 어법",
+    lv: "초급", color: "green", emoji: "🕰️", name: "시간을 맞추는 시계공", theme: "시제와 동사 형태",
     load: () => load3d("clock", "clock2d"),
     rules: [
-      "멈춘 시계 속 문장의 <b>빈칸</b>에 맞는 동사 형태 톱니를 고르세요.",
-      "정답이면 <b>째깍!</b> 시곗바늘이 그 시제의 시간으로 움직여요.",
-      "틀리면 <b>덜컹!</b> 문장 속 진짜 단서와 해설을 보여 줘요.",
-      "시계 15개 수리 (1~5: 11초 · 6~10: 10초 · 11~14: 9초 · 보스: 14초)",
+      "멈춘 시계 속 문장의 빈칸에 들어갈 동사 형태를 고르세요.",
+      "맞히면 시곗바늘이 그 시제에 맞게 돌아갑니다.",
+      "틀리면 문장 속 단서와 해설이 나옵니다.",
+      "시계 15개를 고치면 클리어. 제한 시간은 1~5번 11초, 6~10번 10초, 11~14번 9초, 보스 14초입니다.",
     ],
   },
   bad: {
     lv: "중급", color: "yellow", emoji: "🏸", name: "다의어 배드민턴", theme: "고등 다의어",
     load: () => load3d("badminton", "badminton2d"),
     rules: [
-      "상대가 친 셔틀콕이 날아오면 <b>슬로우 모션</b>!",
-      "문장 속 강조된 단어의 <b>뜻</b>을 3개 중에서 고르면 스매시.",
-      "틀리거나 시간이 끝나면 헛스윙 → 상대 득점.",
-      "<b>11점 선승</b>. 내 점수가 오를수록 슬로우 시간이 8초 → 5초로 줄어요.",
+      "상대가 친 셔틀콕이 날아오면 화면이 느려집니다.",
+      "문장 속 단어의 뜻을 세 개 중에서 고르면 받아칩니다.",
+      "틀리거나 시간이 지나면 상대가 점수를 얻습니다.",
+      "11점을 먼저 내면 승리. 점수가 오를수록 고르는 시간이 8초에서 5초로 줄어듭니다.",
     ],
   },
   forge: {
     lv: "고급", color: "red", emoji: "🔍", name: "거짓 단어 감별소", theme: "문맥상 적절하지 않은 낱말",
     load: () => import("./games/forgery.js"),
     rules: [
-      "모의고사형 지문의 밑줄 단어 중 <b>반의어로 바꿔치기된 거짓 단어</b>를 찾아 도장을 찍으세요.",
-      "찾았다면 원래 단어를 골라 <b>복원</b>까지 해야 만점.",
-      "올바른 단어에 도장을 찍으면 <b>−10초</b>.",
-      "지문 7개 (1~3: 60초 · 4~6: 50초 · 보스: 거짓 단어 1~2개, 70초)",
+      "지문의 밑줄 친 단어 중 반의어로 바뀐 거짓 단어를 찾아 도장을 찍으세요.",
+      "찾은 뒤 원래 단어까지 골라야 점수를 다 받습니다.",
+      "맞게 쓰인 단어에 도장을 찍으면 10초가 줄어듭니다.",
+      "지문은 7개. 1~3번 60초, 4~6번 50초, 마지막 보스 지문은 70초이고 거짓 단어가 1개 또는 2개입니다.",
     ],
   },
 };
@@ -54,6 +54,8 @@ let cleanup = null;
 const nick = () => localStorage.getItem("vl.name") || "";
 const myCls = () => localStorage.getItem("vl.cls") || "";
 const clsLabel = (c) => { const [g, k] = (c || "").split("-"); return g && k ? `${g}학년 ${k}반` : ""; };
+// 1학년 전용: 예전에 다른 학년으로 저장된 값은 1학년 같은 반으로 옮김
+if (/^[23]-/.test(localStorage.getItem("vl.cls") || "")) localStorage.setItem("vl.cls", "1-" + localStorage.getItem("vl.cls").split("-")[1]);
 if (!localStorage.getItem("vl.name") && localStorage.getItem("vl.nick")) localStorage.setItem("vl.name", localStorage.getItem("vl.nick").slice(0, 10)); // 예전 닉네임 이어받기
 const bests = () => { try { return JSON.parse(localStorage.getItem("vl.best")) || {}; } catch { return {}; } };
 
@@ -64,8 +66,8 @@ function home() {
   stopGame(); disposeHero();
   const b = bests();
   const roomChip = net.mode === "cloud" && net.roomId
-    ? `<span class="chip live"><i></i>${esc(net.roomName)} · 실시간 랭킹</span>`
-    : net.mode === "cloud" ? `<span class="chip">반 링크로 들어오면 반 랭킹에 참여해요</span>` : `<span class="chip">📱 이 기기 랭킹 모드</span>`;
+    ? `<span class="chip live"><i></i>${esc(net.roomName)} 실시간 랭킹</span>`
+    : net.mode === "cloud" ? `<span class="chip">반 링크로 들어오면 반 랭킹에 참여합니다</span>` : `<span class="chip">이 기기에만 기록 저장</span>`;
   app.innerHTML = "";
   const s = el("section", { class: "screen home" });
   s.innerHTML = `
@@ -74,21 +76,21 @@ function home() {
       <header class="logo">
         <div class="logo-en">VOCA<span>LEAGUE</span></div>
         <h1>보카 리그</h1>
-        <p>같은 반 친구들과 겨루는 고교 영어 3종 리그</p>
+        <p>같은 반 친구들과 겨루는 영어 게임</p>
       </header>
     </div>
     <div class="who">
       <div class="nick cls"><span>반</span>
-        <select id="grade" aria-label="학년"><option value="">학년</option>${[1, 2, 3].map((g) => `<option value="${g}" ${myCls().split("-")[0] == g ? "selected" : ""}>${g}학년</option>`).join("")}</select>
+        <b class="grade-fixed">1학년</b>
         <select id="klass" aria-label="반"><option value="">반</option>${Array.from({ length: 15 }, (_, i) => i + 1).map((k) => `<option value="${k}" ${myCls().split("-")[1] == k ? "selected" : ""}>${k}반</option>`).join("")}</select>
       </div>
       <label class="nick"><span>이름</span><input id="nick" maxlength="10" placeholder="예) 김보카" autocomplete="off" value="${esc(nick())}"></label>
     </div>
     <div class="cards" id="cards"></div>
     <div class="home-actions">
-      <button class="btn rank" id="rank">🏆 반 랭킹</button>
+      <button class="btn rank" id="rank">반 랭킹</button>
     </div>
-    <button class="teacher-link" id="teacher">선생님 메뉴 · 반 만들기</button>
+    <button class="teacher-link" id="teacher">선생님 메뉴</button>
     ${net.error ? `<p class="warn">${esc(net.error)}</p>` : ""}`;
   app.append(s);
   const cards = $("#cards", s);
@@ -100,18 +102,18 @@ function home() {
         el("span", { class: "lv" }, st.lv),
         el("b", {}, st.name),
         el("small", {}, st.theme),
-        best ? el("span", { class: "best" }, `최고 ${best.score.toLocaleString()} · ${best.grade}`) : null),
+        best ? el("span", { class: "best" }, `최고 ${best.score.toLocaleString()}점 (${best.grade})`) : null),
       el("span", { class: "card-go" }, "▶")));
   });
   $("#nick", s).addEventListener("input", (e) => localStorage.setItem("vl.name", e.target.value.trim().slice(0, 10)));
-  const saveCls = () => { const g = $("#grade", s).value, k = $("#klass", s).value; localStorage.setItem("vl.cls", g && k ? `${g}-${k}` : ""); };
-  $("#grade", s).onchange = saveCls; $("#klass", s).onchange = saveCls;
+  const saveCls = () => { const k = $("#klass", s).value; localStorage.setItem("vl.cls", k ? `1-${k}` : ""); };
+  $("#klass", s).onchange = saveCls;
   s.querySelectorAll(".who input, .who select").forEach((i) => i.addEventListener(i.tagName === "INPUT" ? "input" : "change", () => i.closest(".nick").classList.remove("need")));
   $("#qual", s).onclick = (e) => {
     const order = ["auto", "high", "low"], next = order[(order.indexOf(qPref()) + 1) % 3];
     try { localStorage.setItem("vl-quality", next); sessionStorage.removeItem("vl-autolow"); } catch {}
     e.target.textContent = Q_LABEL[next];
-    toast(next === "auto" ? "자동: 폰이 버벅이면 스스로 화질을 낮춰요" : next === "high" ? "고화질: 항상 최고 화질 (최신 폰 추천)" : "저사양: 해상도·그림자·계단 보정을 낮춰 부드럽게");
+    toast(next === "auto" ? "화질 자동: 게임이 느려지면 알아서 화질을 낮춥니다" : next === "high" ? "화질 높음: 최신 폰에 맞는 설정입니다" : "화질 낮음: 화면이 끊길 때 쓰세요");
   };
   $("#mute", s).onclick = (e) => { setMuted(!isMuted()); e.target.textContent = isMuted() ? "🔇" : "🔊"; };
   $("#rank", s).onclick = () => ranking();
@@ -125,8 +127,8 @@ function home() {
 function go(k) {
   unlockAudio(); sfx.tap();
   const need = (sel, msg) => { const i = $(sel); i.focus(); const box = i.closest(".nick"); box.classList.remove("need"); void box.offsetWidth; box.classList.add("need"); toast(msg); };
-  if (!myCls()) return need(!$("#grade").value ? "#grade" : "#klass", "반을 먼저 선택해 주세요");
-  if (!nick()) return need("#nick", "이름을 먼저 입력해 주세요");
+  if (!myCls()) return need("#klass", "반을 선택하세요");
+  if (!nick()) return need("#nick", "이름을 입력하세요");
   intro(k);
 }
 
@@ -166,29 +168,29 @@ function stageLoad(k) {
   job.promise = Promise.all([...pf, pm]).then(() => { job.done = true; });
   return (stageJobs[k] = job);
 }
-const LOAD_MSG = { clock: "시계 부품을 조립하는 중…", bad: "체육관 조명을 켜는 중…", forge: "감정 책상을 정리하는 중…" };
+const LOAD_MSG = { clock: "시계를 준비하는 중", bad: "코트를 준비하는 중", forge: "지문을 준비하는 중" };
 const TIPS = {
   clock: [
-    "as soon as · until · if 뒤에는 <b>미래라도 현재형</b>!",
-    "yesterday · ago · When 의문문은 <b>현재완료와 함께 못 써요</b>.",
-    "<b>had p.p.</b> = 기준이 되는 과거보다 더 이전의 일",
-    "I wish + <b>과거</b> = 지금의 반대 · I wish + <b>had p.p.</b> = 과거의 반대",
-    "must have p.p. <b>틀림없이 ~했다</b> · should have p.p. <b>~했어야 했는데</b>",
-    "주어가 '~되는' 대상이면 <b>수동태(be p.p.)</b>부터 의심!",
+    "as soon as, until, if 뒤에서는 미래의 일도 현재형으로 씁니다.",
+    "yesterday, ago가 있거나 When으로 묻는 문장에는 현재완료를 쓰지 않습니다.",
+    "had p.p.는 기준이 되는 과거보다 더 앞선 일에 씁니다.",
+    "I wish 뒤의 과거형은 지금과 반대되는 소망, had p.p.는 과거와 반대되는 소망입니다.",
+    "must have p.p.는 '~했음이 틀림없다', should have p.p.는 '~했어야 했다'라는 뜻입니다.",
+    "주어가 동작을 받는 쪽이면 수동태를 먼저 떠올려 보세요.",
   ],
   bad: [
-    "다의어는 <b>품사</b>부터 확인! 명사인지 동사인지에 따라 뜻이 갈려요.",
-    "뒤의 <b>전치사</b>가 힌트: account <b>for</b> = 차지하다 · subject <b>to</b> = ~받기 쉬운",
-    "주어가 <b>사람인지 사물인지</b> 보면 뜻이 보여요.",
-    "연속 정답이면 <b>점프 스매시</b>가 나가요!",
-    "점수가 오를수록 슬로우 시간이 <b>짧아져요</b>. 집중!",
+    "먼저 품사를 보세요. 명사인지 동사인지에 따라 뜻이 달라집니다.",
+    "뒤에 오는 전치사도 단서입니다. account for는 '차지하다', subject to는 '~받기 쉬운'.",
+    "주어가 사람인지 사물인지 보면 뜻을 좁힐 수 있습니다.",
+    "연속으로 맞히면 점프 스매시가 나갑니다.",
+    "점수가 오를수록 고르는 시간이 짧아집니다.",
   ],
   forge: [
-    "but · however · instead 뒤에서 <b>흐름이 뒤집혀요</b>.",
-    "<b>근거 구절</b>을 먼저 찾고, 밑줄 단어를 반대말로 바꿔 넣어 보세요.",
-    "거짓 단어는 대부분 원래 단어의 <b>반의어</b>예요.",
-    "올바른 단어에 도장을 찍으면 <b>−10초</b>! 확실할 때만 쾅.",
-    "보스 지문은 거짓 단어가 <b>1개일 수도, 2개일 수도</b> 있어요.",
+    "but, however, instead 뒤에서는 글의 흐름이 바뀝니다.",
+    "근거가 되는 구절을 먼저 찾고, 밑줄 단어를 반대말로 바꿔 읽어 보세요.",
+    "거짓 단어는 대부분 원래 단어의 반의어입니다.",
+    "맞게 쓰인 단어에 도장을 찍으면 10초가 줄어듭니다. 확실할 때만 찍으세요.",
+    "보스 지문에는 거짓 단어가 1개일 수도, 2개일 수도 있습니다.",
   ],
 };
 async function loading(k) {
@@ -200,7 +202,7 @@ async function loading(k) {
     <span class="lv">${st.lv}</span><b class="ld-title">${st.name}</b>
     <p class="ld-sub">${LOAD_MSG[k]}</p>
     <div class="ld-bar"><i></i></div><div class="ld-pct">0%</div>
-    <div class="ld-tip"><small>💡 TIP</small><p></p></div>
+    <div class="ld-tip"><small>TIP</small><p></p></div>
     <button class="btn ghost ld-skip hidden">기다리지 않고 시작</button>`;
   document.body.append(o);
   const bar = o.querySelector(".ld-bar i"), pct = o.querySelector(".ld-pct"), tipP = o.querySelector(".ld-tip p"), skip = o.querySelector(".ld-skip");
@@ -230,11 +232,11 @@ function intro(k) {
   const m = modal(`intro c-${st.color}`);
   m.box.innerHTML = `
     <div class="intro-art">${art(k)}</div>
-    <span class="lv">${st.lv} · ${esc(st.theme)}</span>
+    <span class="lv">${st.lv}</span> <span class="intro-theme">${esc(st.theme)}</span>
     <h2>${st.name}</h2>
     <ul>${st.rules.map((r) => `<li>${r}</li>`).join("")}</ul>
-    <div class="score-rule">정답 <b>+100</b> · 남은 1초당 <b>+10</b> · 클리어 <b>+500</b></div>
-    <div class="row"><button class="btn ghost" data-x>뒤로</button><button class="btn primary" data-go>시작!</button></div>`;
+    <div class="score-rule">정답 +100점, 남은 시간 1초당 +10점, 클리어 +500점</div>
+    <div class="row"><button class="btn ghost" data-x>뒤로</button><button class="btn primary" data-go>시작</button></div>`;
   m.box.querySelector("[data-x]").onclick = () => m.close();
   m.box.querySelector("[data-go]").onclick = async () => { unlockAudio(); m.close(); await loading(k); await countdown(); play(k); };
 }
@@ -256,7 +258,7 @@ async function play(k) {
   const mod = await STAGES[k].load();
   cleanup = mod.start(root, {
     finish: (r) => { stopGame(false); result(r); },
-    quit: () => confirmBox("그만둘까요?", "이번 판의 기록은 저장되지 않아요.", "그만두기").then((ok) => ok && home()),
+    quit: () => confirmBox("그만둘까요?", "이번 판 기록은 저장되지 않습니다.", "그만두기").then((ok) => ok && home()),
   });
 }
 function stopGame(clear = true) { if (cleanup) { try { cleanup(); } catch (e) {} cleanup = null; } }
@@ -277,20 +279,20 @@ async function result(r) {
   const lost = r.stage === "bad" && !r.cleared;
   s.innerHTML = `
     <div class="res-top"><span class="lv">${st.lv}</span> ${st.name}</div>
-    <div class="res-banner ${lost ? "lose" : ""}">${lost ? "아쉬운 패배" : "STAGE CLEAR"}</div>
+    <div class="res-banner ${lost ? "lose" : ""}">${lost ? "패배" : "STAGE CLEAR"}</div>
     <div class="res-grade g-${grade}">${grade}</div>
     <div class="res-score"><b id="cnt">0</b><small>점</small>${newBest ? '<span class="nb">NEW BEST</span>' : ""}</div>
-    <div class="res-rank" id="res-rank">랭킹 저장 중…</div>
+    <div class="res-rank" id="res-rank">랭킹 저장 중</div>
     <div class="res-stats">
       <div><small>정답률</small><b>${Math.round(acc * 100)}%</b></div>
       <div><small>정답</small><b>${r.correct}/${r.total}</b></div>
       <div><small>클리어 타임</small><b>${fmtTime(r.timeMs)}</b></div>
     </div>
     <div class="res-extra">${esc(r.extra || "")}</div>
-    <h3 class="res-h">틀린 문제 TOP 3</h3>
-    <div class="res-wrongs">${r.wrongs.length ? r.wrongs.slice(0, 3).map(wrongCard).join("") : '<div class="perfect">🎉 하나도 틀리지 않았어요!</div>'}</div>
+    <h3 class="res-h">틀린 문제</h3>
+    <div class="res-wrongs">${r.wrongs.length ? r.wrongs.slice(0, 3).map(wrongCard).join("") : '<div class="perfect">틀린 문제가 없습니다.</div>'}</div>
     <div class="res-actions">
-      <button class="btn rank" data-r>🏆 랭킹 보기</button>
+      <button class="btn rank" data-r>랭킹 보기</button>
       <div class="row"><button class="btn ghost" data-h>홈</button><button class="btn primary" data-a>다시 하기</button></div>
     </div>`;
   app.append(s);
@@ -307,10 +309,10 @@ async function result(r) {
     const unsub = watchScores((list) => {
       const arr = sortStage(list, r.stage);
       const i = arr.findIndex((x) => x.id === sv.id);
-      $("#res-rank", s).innerHTML = i >= 0 ? `${clsLabel(myCls())} 랭킹 <b>${i + 1}위</b> / ${arr.length}명${sv.best ? "" : " <small>(최고 기록 기준)</small>"}` : "";
+      $("#res-rank", s).innerHTML = i >= 0 ? `${clsLabel(myCls())} ${arr.length}명 중 <b>${i + 1}위</b>${sv.best ? "" : " <small>(최고 기록 기준)</small>"}` : "";
       setTimeout(() => unsub && unsub(), 0);
     });
-  } catch (e) { console.warn(e); $("#res-rank", s).textContent = "랭킹 저장 실패 (인터넷 연결 확인)"; }
+  } catch (e) { console.warn(e); $("#res-rank", s).textContent = "랭킹을 저장하지 못했습니다. 인터넷 연결을 확인하세요."; }
 }
 
 function wrongCard(w) {
@@ -326,25 +328,25 @@ function ranking(stage = "clock") {
   const m = modal("ranking");
   let cur = stage, data = [];
   m.box.innerHTML = `
-    <div class="rk-head"><h2>🏆 ${clsLabel(myCls()) || "우리 반"} 랭킹</h2><button class="icon-btn" data-x>✕</button></div>
+    <div class="rk-head"><h2>${clsLabel(myCls()) || "우리 반"} 랭킹</h2><button class="icon-btn" data-x>✕</button></div>
     <div class="rk-kings" id="rk-kings"></div>
     <div class="tabs">${ORDER.map((k) => `<button data-t="${k}" class="c-${STAGES[k].color}">${STAGES[k].lv}</button>`).join("")}</div>
     <div class="rk-list" id="rk-list"></div>
-    <p class="rk-note">같은 반 친구들끼리만 순위를 매겨요 · 각자 최고 기록만 반영${net.mode === "cloud" && net.roomId ? " · 실시간" : " · 이 기기 기록"}</p>`;
+    <p class="rk-note">같은 반 학생끼리만 순위를 매기고, 각자 가장 높은 점수만 반영합니다.${net.mode === "cloud" && net.roomId ? "" : " 지금은 이 기기에 저장된 기록만 보입니다."}</p>`;
   m.box.querySelector("[data-x]").onclick = () => m.close();
   m.box.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { cur = b.dataset.t; draw(); }));
   function draw() {
     m.box.querySelectorAll("[data-t]").forEach((b) => b.classList.toggle("on", b.dataset.t === cur));
     $("#rk-kings", m.box).innerHTML = ORDER.map((k) => {
       const top = sortStage(data, k)[0];
-      return `<div class="king c-${STAGES[k].color}"><small>${STAGES[k].emoji} ${STAGES[k].lv} 1등</small><b>${top ? esc(top.nick) : "—"}</b><span>${top ? top.score.toLocaleString() : ""}</span></div>`;
+      return `<div class="king c-${STAGES[k].color}"><small>${STAGES[k].lv} 1등</small><b>${top ? esc(top.nick) : "-"}</b><span>${top ? top.score.toLocaleString() : ""}</span></div>`;
     }).join("");
     const arr = sortStage(data, cur), me = myScoreId(cur, nick(), myCls());
     const mi = arr.findIndex((x) => x.id === me);
     const row = (x, i) => `<div class="rk-row ${x.id === me ? "me" : ""}"><span class="rk-n n${i + 1}">${i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1}</span><b>${esc(x.nick)}</b><span class="rk-g g-${x.grade}">${x.grade}</span><span class="rk-s">${x.score.toLocaleString()}</span><small>${fmtTime(x.time * 1000)}</small></div>`;
     $("#rk-list", m.box).innerHTML = arr.length
       ? arr.slice(0, 10).map(row).join("") + (mi >= 10 ? `<div class="rk-gap">⋯</div>${row(arr[mi], mi)}` : "")
-      : myCls() ? `<div class="rk-empty">아직 ${clsLabel(myCls())} 기록이 없어요.<br>첫 번째 1등이 되어 보세요!</div>` : `<div class="rk-empty">홈 화면에서 <b>반</b>을 선택하면<br>우리 반 랭킹을 볼 수 있어요.</div>`;
+      : myCls() ? `<div class="rk-empty">아직 ${clsLabel(myCls())} 기록이 없습니다.</div>` : `<div class="rk-empty">홈 화면에서 반을 선택하면 반 랭킹이 보입니다.</div>`;
   }
   const unsub = watchScores((list) => { data = list; draw(); });
   m.onclose = () => unsub && unsub();
@@ -361,13 +363,13 @@ function teacher() {
     const base = location.origin + location.pathname;
     const student = `${base}?room=${net.roomId}`;
     m.box.innerHTML = `${head}
-      <p class="t-room">🏫 <b>${esc(net.roomName)}</b> 관리 중</p>
-      <div class="linkbox"><small>학생용 링크 (QR로 띄우세요)</small><div class="qr" id="qr"></div><input readonly value="${esc(student)}"><button class="btn" data-copy="${esc(student)}">학생 링크 복사</button></div>
+      <p class="t-room"><b>${esc(net.roomName)}</b> 관리 중</p>
+      <div class="linkbox"><small>학생용 링크 (QR 코드를 화면에 띄워 주세요)</small><div class="qr" id="qr"></div><input readonly value="${esc(student)}"><button class="btn" data-copy="${esc(student)}">학생 링크 복사</button></div>
       <h3>기록 관리</h3>
       <div class="tabs">${ORDER.map((k) => `<button data-t="${k}" class="c-${STAGES[k].color}">${STAGES[k].lv}</button>`).join("")}</div>
       <div class="mg-list" id="mg"></div>
       <button class="btn danger" id="reset">전체 기록 초기화</button>
-      <p class="hint">⚠️ 지금 주소창의 관리 링크는 비밀번호와 같아요. 학생에게 공유하지 마세요.</p>`;
+      <p class="hint">주소창의 관리 링크는 비밀번호 역할을 합니다. 학생에게 알려 주지 마세요.</p>`;
     bind(); qr($("#qr", m.box), student); copyBtns(m.box);
     let cur = "clock", data = [];
     const draw = () => {
@@ -379,29 +381,29 @@ function teacher() {
     m.box.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { cur = b.dataset.t; draw(); }));
     const unsub = watchScores((l) => { data = l; draw(); });
     m.onclose = () => unsub && unsub();
-    $("#reset", m.box).onclick = async () => { if (await confirmBox("전체 초기화", "이 반의 모든 기록을 지울까요? 되돌릴 수 없어요.", "초기화")) { await resetScores(data.map((x) => x.id)); toast("초기화했어요"); } };
+    $("#reset", m.box).onclick = async () => { if (await confirmBox("전체 초기화", "이 반의 기록을 모두 지웁니다. 되돌릴 수 없습니다.", "초기화")) { await resetScores(data.map((x) => x.id)); toast("초기화했습니다"); } };
     return;
   }
 
   if (net.mode === "cloud") {
     m.box.innerHTML = `${head}
-      <p>반을 만들면 <b>학생용 링크</b>와 <b>관리 링크</b>가 생겨요. 학생들은 학생용 링크(QR)로 들어와 반과 이름을 입력하면 같은 반 친구들끼리 순위가 매겨져요.</p>
-      <label class="field"><span>반 이름</span><input id="rname" maxlength="30" placeholder="예) 2학년 3반"></label>
+      <p>반을 만들면 학생용 링크와 관리 링크가 생깁니다. 학생은 학생용 링크로 들어와 반과 이름을 입력하면 됩니다.</p>
+      <label class="field"><span>반 이름</span><input id="rname" maxlength="30" placeholder="예) 1학년 3반"></label>
       <button class="btn primary" id="mk">반 만들기</button>
       <div id="made"></div>`;
     bind();
     $("#mk", m.box).onclick = async (e) => {
       const name = $("#rname", m.box).value.trim();
-      if (!name) return toast("반 이름을 입력해 주세요");
-      e.target.disabled = true; e.target.textContent = "만드는 중…";
+      if (!name) return toast("반 이름을 입력하세요");
+      e.target.disabled = true; e.target.textContent = "만드는 중";
       try {
         const r = await createRoom(name);
         $("#made", m.box).innerHTML = `
           <div class="linkbox"><small>학생용 링크</small><div class="qr" id="qr"></div><input readonly value="${esc(r.student)}"><button class="btn" data-copy="${esc(r.student)}">학생 링크 복사</button></div>
-          <div class="linkbox secret"><small>🔑 관리 링크 — 선생님만 보관 (비밀번호와 같아요)</small><input readonly value="${esc(r.manage)}"><button class="btn" data-copy="${esc(r.manage)}">관리 링크 복사</button></div>
+          <div class="linkbox secret"><small>관리 링크 (선생님만 보관하세요)</small><input readonly value="${esc(r.manage)}"><button class="btn" data-copy="${esc(r.manage)}">관리 링크 복사</button></div>
           <a class="btn primary" href="${esc(r.manage)}" onclick="setTimeout(()=>location.reload(),50)">관리 화면으로 이동</a>`;
         qr($("#qr", m.box), r.student); copyBtns(m.box);
-        e.target.textContent = "완료!";
+        e.target.textContent = "완료";
       } catch (err) { console.warn(err); toast("반 만들기 실패: " + (err.message || err)); e.target.disabled = false; e.target.textContent = "반 만들기"; }
     };
     return;
@@ -409,11 +411,11 @@ function teacher() {
 
   // 로컬 모드
   m.box.innerHTML = `${head}
-    <p><b>현재 로컬 모드</b>예요. 기록이 각 기기(휴대폰)에만 저장돼요.<br>여러 학생이 한 기기를 돌려 쓰면 반별로 나뉘어 이름마다 순위가 매겨져요.</p>
-    <p class="hint">반 전체 실시간 랭킹을 쓰려면 <code>js/firebase-config.js</code>에 Firebase 설정을 넣어 주세요. (README 참고)</p>
+    <p>지금은 기록이 각 휴대폰에만 저장됩니다. 한 기기를 여러 학생이 쓰면 반과 이름별로 순위가 매겨집니다.</p>
+    <p class="hint">반 전체 실시간 랭킹을 쓰려면 <code>js/firebase-config.js</code>에 Firebase 설정을 넣어야 합니다. (README 참고)</p>
     <button class="btn danger" id="reset">이 기기 기록 초기화</button>`;
   bind();
-  $("#reset", m.box).onclick = async () => { if (await confirmBox("초기화", "이 기기의 랭킹 기록을 모두 지울까요?", "초기화")) { await resetScores([]); localStorage.removeItem("vl.best"); toast("초기화했어요"); } };
+  $("#reset", m.box).onclick = async () => { if (await confirmBox("초기화", "이 기기의 랭킹 기록을 모두 지웁니다.", "초기화")) { await resetScores([]); localStorage.removeItem("vl.best"); toast("초기화했습니다"); } };
 }
 
 async function qr(node, text) {
@@ -423,7 +425,7 @@ async function qr(node, text) {
     node.innerHTML = q.createSvgTag({ cellSize: 5, margin: 2, scalable: true });
   } catch { node.textContent = "QR 생성 실패"; }
 }
-function copyBtns(root) { root.querySelectorAll("[data-copy]").forEach((b) => (b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast("복사했어요"); } catch { toast("길게 눌러 직접 복사해 주세요"); } })); }
+function copyBtns(root) { root.querySelectorAll("[data-copy]").forEach((b) => (b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast("복사했습니다"); } catch { toast("길게 눌러 복사하세요"); } })); }
 
 // ── 모달 / 토스트 ──
 function modal(cls = "") {

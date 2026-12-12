@@ -251,7 +251,7 @@ code { background: rgba(255,255,255,.08); padding: 1px 5px; border-radius: 5px; 
 .fg-paper { background: #fbf7ec; color: #222; border-radius: 6px; padding: 18px 16px; box-shadow: 0 14px 40px rgba(0,0,0,.5); position: relative;
   background-image: repeating-linear-gradient(transparent 0 31px, rgba(0,0,0,.035) 31px 32px); }
 .fg-paper.in { animation: cardIn .4s both; }
-.fg-paper::before { content: "모의고사형 · 어휘"; position: absolute; top: -9px; right: 12px; font-size: 10px; font-weight: 700; background: #222; color: #fbf7ec; padding: 3px 7px; border-radius: 4px; }
+.fg-paper::before { content: "어휘"; position: absolute; top: -9px; right: 12px; font-size: 10px; font-weight: 700; background: #222; color: #fbf7ec; padding: 3px 7px; border-radius: 4px; }
 .fg-paper p { margin: 0; font: 400 17px/1.85 var(--serif); text-align: justify; word-break: keep-all; }
 .u { font: inherit; color: inherit; padding: 1px 2px; border-bottom: 2px solid #222; border-radius: 3px; position: relative; transition: background .15s; }
 .u sup { font: 700 11px var(--kr); margin-right: 1px; color: #555; }
@@ -408,3 +408,4 @@ mark { background-repeat: no-repeat; background-size: 100% 100%; }
 .nick select option { color: #111; }
 .mg-row b small { color: var(--mute); font-weight: 500; font-size: 11px; }
 .who .nick > span { width: 30px; }
+.grade-fixed { font-size: 16px; font-weight: 700; padding: 0 6px 0 2px; white-space: nowrap; }

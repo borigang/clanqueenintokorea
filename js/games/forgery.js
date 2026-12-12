@@ -51,14 +51,14 @@ export function start(root, api) {
     const forged = new Set(shuffle(shown).slice(0, nF));
     P = { plan, src, shown, forged, found: new Set(), done: new Set(), endAt: performance.now() + plan.sec * 1000, sec: plan.sec, state: "hunt", restoring: null, penalty: 0 };
     $("#fg-n").textContent = idx + 1;
-    $("#fg-head").innerHTML = `<div class="fg-no">감정 의뢰서 No.${String(idx + 1).padStart(2, "0")} <span>${esc(src.t)} · 모의고사형</span></div>
-      <div class="fg-ins">${plan.boss ? "🔴 <b>BOSS</b> · 거짓 단어가 <b>1개일 수도, 2개일 수도</b> 있습니다. 다 찾았다면 <b>감정 종료</b>." : "다음 글의 밑줄 친 부분 중, 문맥상 낱말의 쓰임이 <b>적절하지 않은</b> 것을 찾아 거짓 도장을 찍으세요."}</div>`;
+    $("#fg-head").innerHTML = `<div class="fg-no">감정 의뢰서 No.${String(idx + 1).padStart(2, "0")} <span>${esc(src.t)}</span></div>
+      <div class="fg-ins">${plan.boss ? "<b>BOSS</b> 거짓 단어가 1개 또는 2개 있습니다. 다 찾았으면 감정 종료를 누르세요." : "다음 글의 밑줄 친 부분 중, 문맥상 낱말의 쓰임이 <b>적절하지 않은</b> 것을 찾아 거짓 도장을 찍으세요."}</div>`;
     render();
     $("#fg-note").innerHTML = "";
     const sheet = $("#fg-sheet"); sheet.className = "fg-sheet"; sheet.innerHTML = "";
     if (plan.boss) {
       sheet.className = "fg-sheet show slim";
-      sheet.append(el("button", { class: "btn ghost", onclick: () => bossDone() }, "감정 종료 · 제출"));
+      sheet.append(el("button", { class: "btn ghost", onclick: () => bossDone() }, "감정 종료"));
     }
     $("#fg-scroll").scrollTop = 0;
     const paper = $("#fg-paper"); paper.classList.remove("in"); void paper.offsetWidth; paper.classList.add("in");
@@ -119,7 +119,7 @@ export function start(root, api) {
       P.bad = P.bad || new Set(); P.bad.add(i);
       P.endAt -= 10000;
       stampAt(btn, "진실", "gray", () => { pop("−10초", r.left + r.width / 2, r.top - 10, "bad"); sfx.bad(); desk?.pulse("#ff3b3b"); });
-      wrongs.push({ head: `${P.src.t} 지문`, q: sentenceOf(i), a: `${P.src.c[i].o} 는 진실 (적절한 쓰임)`, mine: "거짓으로 오판", e: "문맥에 맞는 단어를 거짓로 판정해 10초가 차감되었습니다." });
+      wrongs.push({ head: `${P.src.t} 지문`, q: sentenceOf(i), a: `${P.src.c[i].o}는 맞게 쓰인 단어`, mine: "거짓으로 오판", e: "맞게 쓰인 단어에 도장을 찍어 10초가 줄었습니다." });
       render();
     }
   }
@@ -148,7 +148,7 @@ export function start(root, api) {
       const r = btn.getBoundingClientRect(); pop("+100", r.left + r.width / 2, r.top, "good");
     } else {
       btn.classList.add("no"); sfx.bad(); buzz([40, 30, 40]);
-      wrongs.push({ head: `${P.src.t} 지문 · 복원`, q: sentenceOf(i, c.o), a: c.o, mine: w, e: c.e });
+      wrongs.push({ head: `${P.src.t} 지문 복원`, q: sentenceOf(i, c.o), a: c.o, mine: w, e: c.e });
     }
     P.done.add(i);
     setTimeout(() => clue(i), 600);
@@ -164,14 +164,14 @@ export function start(root, api) {
     sheet.className = "fg-sheet show";
     sheet.innerHTML = "";
     sheet.append(
-      el("div", { class: "sh-clue" }, el("span", { class: "tag" }, "단서 공개"), el("p", {}, el("b", {}, `${c.f} → ${c.o}`), " ", c.e)));
+      el("div", { class: "sh-clue" }, el("span", { class: "tag" }, "단서 공개"), el("p", {}, el("b", {}, `${c.f} 대신 ${c.o}`), " ", c.e)));
     if (allFound) {
       P.state = "between";
       passageBonus(); desk?.pulse("#fff0c0");
-      sheet.append(el("button", { class: "btn primary", onclick: () => load() }, idx + 1 >= PLAN.length ? "감정 결과 보기 ▶" : "다음 지문 ▶"));
+      sheet.append(el("button", { class: "btn primary", onclick: () => load() }, idx + 1 >= PLAN.length ? "결과 보기" : "다음 지문"));
     } else {
       P.state = "hunt";
-      sheet.append(el("div", { class: "sh-more" }, "🔍 아직 거짓 단어가 남아 있을지도…"), el("button", { class: "btn ghost", onclick: () => bossDone() }, "감정 종료 · 제출"));
+      sheet.append(el("div", { class: "sh-more" }, "거짓 단어가 더 있을 수도 있습니다."), el("button", { class: "btn ghost", onclick: () => bossDone() }, "감정 종료"));
     }
   }
 
@@ -205,7 +205,7 @@ export function start(root, api) {
     missed.forEach((i) => {
       if (!P.found.has(i)) attempts += 2; else attempts += 1;
       const c = P.src.c[i];
-      wrongs.push({ head: `${P.src.t} 지문`, q: sentenceOf(i, c.f), a: `${c.f} → ${c.o}`, mine: early ? "놓침" : "시간 초과", e: c.e });
+      wrongs.push({ head: `${P.src.t} 지문`, q: sentenceOf(i, c.f), a: `${c.f} 대신 ${c.o}`, mine: early ? "놓침" : "시간 초과", e: c.e });
     });
     sfx.bad(); buzz([80, 40, 80]); desk?.pulse("#ff3b3b");
     render(true);
@@ -214,9 +214,9 @@ export function start(root, api) {
     const sheet = $("#fg-sheet");
     sheet.className = "fg-sheet show"; sheet.innerHTML = "";
     sheet.append(
-      el("div", { class: "sh-clue bad" }, el("span", { class: "tag" }, early ? "놓친 거짓 단어" : "⏱ 시간 초과"),
-        ...missed.map((i) => el("p", {}, el("b", {}, `${P.src.c[i].f} → ${P.src.c[i].o}`), " ", P.src.c[i].e))),
-      el("button", { class: "btn primary", onclick: () => load() }, idx + 1 >= PLAN.length ? "감정 결과 보기 ▶" : "다음 지문 ▶"));
+      el("div", { class: "sh-clue bad" }, el("span", { class: "tag" }, early ? "놓친 거짓 단어" : "시간 초과"),
+        ...missed.map((i) => el("p", {}, el("b", {}, `${P.src.c[i].f} 대신 ${P.src.c[i].o}`), " ", P.src.c[i].e))),
+      el("button", { class: "btn primary", onclick: () => load() }, idx + 1 >= PLAN.length ? "결과 보기" : "다음 지문"));
   }
 
   function sentenceOf(i, word) {
@@ -245,7 +245,7 @@ export function start(root, api) {
       const s = Math.max(0, Math.ceil(left));
       if (s !== lastSec) { $("#fg-sec").textContent = s; if (s <= 5 && s > 0) sfx.warn(); lastSec = s; }
       if (left <= 0) {
-        if (P.state === "restore") { const i = P.restoring; P.done.add(i); attempts++; const c = P.src.c[i]; wrongs.push({ head: `${P.src.t} 지문 · 복원`, q: sentenceOf(i, c.o), a: c.o, mine: "시간 초과", e: c.e }); }
+        if (P.state === "restore") { const i = P.restoring; P.done.add(i); attempts++; const c = P.src.c[i]; wrongs.push({ head: `${P.src.t} 지문 복원`, q: sentenceOf(i, c.o), a: c.o, mine: "시간 초과", e: c.e }); }
         timeout();
       }
     }
