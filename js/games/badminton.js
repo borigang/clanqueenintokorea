@@ -11,6 +11,7 @@ import { ASSET, applyHDR, msaaTarget, makeRenderer, perfGuard, isLow, shadowSize
 import { el, $, shuffle, sfx, buzz, pop, richSentence, RULE, clamp, lerp, ease, gnow, gclock, qid } from "../util.js";
 
 const WIN = 7;
+const NET_Z = 6.7, NET_TOP = 1.55; // 네트 위치와 꼭대기 높이 (실제 1.524m)
 const HALL_ROT = 0;
 const HUMAN = "Xbot";
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -129,6 +130,13 @@ export function start(root, api) {
     const a = sh.from, b = sh.to;
     return V3(lerp(a.x, b.x, t), lerp(a.y, b.y, t) + sh.peak * 4 * t * (1 - t), lerp(a.z, b.z, t));
   };
+  // 셔틀콕이 네트 꼭대기보다 낮게 지나가면 궤적을 그만큼 높인다 (네트를 뚫고 지나가지 않게)
+  const clearNet = (min = NET_TOP + 0.15) => {
+    const a = sh.from, b = sh.to;
+    if ((a.z - NET_Z) * (b.z - NET_Z) >= 0) return;
+    const t = (NET_Z - a.z) / (b.z - a.z), y = lerp(a.y, b.y, t) + sh.peak * 4 * t * (1 - t);
+    if (y < min) sh.peak += (min - y) / (4 * t * (1 - t));
+  };
   const speedFx = () => { speedEl.className = "bd-speed"; void speedEl.offsetWidth; speedEl.className = "bd-speed show"; };
   const oppTip = () => (human ? human.tip : opp.tip).getWorldPosition(V3());
   const shotTag = (text, cls) => { shotEl.textContent = text; shotEl.className = "bd-shot"; void shotEl.offsetWidth; shotEl.className = "bd-shot show " + cls; };
@@ -162,7 +170,8 @@ export function start(root, api) {
     camStep.set(clamp(tx - CAM_BASE.x - 0.3, -0.9, 0.9), S.dy, S.dz);
     const to = V3(CAM_BASE.x + camStep.x + 0.32, CAM_BASE.y + S.dy + S.y, CAM_BASE.z + camStep.z + 0.95);
     sh.from = tip; sh.to = to; sh.peak = S.peak; sh.dur = S.dur; sh.t = 0; sh.mode = "afly"; sh.landed = false; sh.swung = false; sh.win = false;
-    sh.reply = MY[pickW(kind === "net" ? [["lift", 3], ["kill", 1]] : kind === "flat" ? [["drive", 3], ["drop", 1]] : [["clear", 3], ["smash", 3], ["drop", 2]])];
+    clearNet();
+    sh.reply = MY[pickW(kind === "net" ? [["lift", 3], ["net", 1]] : kind === "flat" ? [["drive", 3], ["drop", 1]] : [["clear", 3], ["smash", 3], ["drop", 2]])];
     myPrep = kind; shuttle.visible = true; fx.trailReset(tip);
     if (st === OPP.smash) { stopT = 0.05; shakeT = 0.3; speedFx(); }
   }
@@ -175,7 +184,7 @@ export function start(root, api) {
     fx.burst(here, Math.round(8 + pw * 16), ["#ffffff", "#fff2c4"], 1.5 + pw * 2);
     if (pw >= 1) speedFx();
     autoLeft--;
-    const deep = def === MY.clear || def === MY.lift, front = def === MY.drop;
+    const deep = def === MY.clear || def === MY.lift, front = def === MY.drop || def === MY.net;
     const low = front;
     let st = autoLeft > 0 ? OPP[low ? "serve" : pickW([["clear", 4], ["smash", 2], ["drop", 2]])] : inc;
     if (low && autoLeft <= 0) { st = OPP.serve; inc = OPP.serve; }
@@ -184,9 +193,10 @@ export function start(root, api) {
     const tz = deep ? 12.8 : front ? 8.6 : 11.2, tx = clamp((Math.random() - 0.5) * 4, -2.3, 2.3);
     const cy = low ? 0.95 : st === OPP.smash ? 2.95 : 2.5;
     sh.from = here; sh.to = V3(tx, cy, tz - 0.3);
-    sh.peak = deep ? 2.8 : front ? 0.75 : def === MY.smash || def === MY.kill ? 0.05 : 0.35;
-    sh.dur = deep ? 1.35 : front ? 1.0 : def === MY.smash || def === MY.kill ? 0.62 : 0.78;
+    sh.peak = deep ? 2.8 : front ? 0.75 : def === MY.smash ? 0.05 : 0.35;
+    sh.dur = deep ? 1.35 : front ? 1.0 : def === MY.smash ? 0.62 : 0.78;
     sh.t = 0; sh.mode = "ofly"; sh.landed = false; sh.next = st; sh.ostarted = false; sh.win = false;
+    clearNet();
     O.tx = tx - 0.3; O.tz = tz; O.hop = 1;
     later(() => camStep.set(0, 0, 0), 250);
   }
@@ -199,6 +209,7 @@ export function start(root, api) {
     const tx = (Math.random() - 0.5) * 1.4 + 0.2;
     sh.from = tip; sh.to = V3(S.z > 2 ? tx * 0.6 : tx, S.y, S.z);
     sh.peak = S.peak; sh.t = 0; sh.dur = S.dur; sh.fz = S.fz; sh.mode = "fly"; sh.landed = false;
+    clearNet();
     shuttle.visible = true; fx.trailReset(sh.from);
     const meet = traj(S.fz + 0.08);
     camStep.set(clamp(meet.x - CAM_BASE.x, -0.7, 0.7) * 0.55, inc.cam.dy, inc.cam.dz);
@@ -267,6 +278,7 @@ export function start(root, api) {
     fx.burst(here, Math.round(14 + pw * 34), pw >= 1 ? ["#fff6c8", "#ffc93c", "#ffffff"] : ["#ffffff", "#cfe7ff"], 2 + pw * 3);
     const o = def.out, side = Math.random() < 0.5 ? -1 : 1;
     sh.from = here; sh.to = V3(side * o.dx, 0.03, o.z); sh.peak = o.peak; sh.t = 0; sh.dur = o.dur; sh.mode = "back"; sh.landed = false; sh.win = pw >= 0.9; sh.landAt = 0;
+    clearNet();
     shotTag(def.label, def.cls);
     crowdCheer = Math.max(crowdCheer, 0.6 + pw * 0.4);
     // 상대 반응
@@ -492,7 +504,7 @@ const overhead = (w = {}, c = {}, f = {}) => [
 const OPP = {
   clear: { tag: "상대 하이 클리어", keys: overhead({}, { lean: -0.1, rx: -3.0 }, { rx: -1.0, lean: 0.15 }), dur: 0.95, hit: 0.5, sh: { y: 1.3, z: 0.1, peak: 2.6, dur: 1.55, fz: 0.78 }, prep: "high", cam: { dy: 0, dz: -0.3 }, replies: [["smash", 5], ["clear", 2], ["drop", 3]] },
   smash: { tag: "상대 점프 스매시", keys: [K(0), K(0.3, { rx: -3.35, rz: 0.55, re: -2.0, lx: -2.7, tw: 0.75, lean: -0.2, y: -0.22, lg: 0.6 }), K(0.42, { rx: -3.4, re: -1.6, lx: -2.4, tw: 0.5, lean: -0.25, y: 0.38, lg: -0.5 }), K(0.5, { rx: -2.75, rz: 0.05, re: 0, lx: -0.5, tw: -0.2, lean: 0.15, y: 0.48, lg: -0.5 }), K(0.72, { rx: -0.2, rz: -0.6, re: -0.3, lx: -0.3, lz: -0.6, tw: -0.7, lean: 0.55, y: -0.12, lg: 0.5 }), K(1)], dur: 1.05, hit: 0.5, sh: { y: 1.05, z: 0.5, peak: 0.05, dur: 0.72, fz: 0.62 }, prep: "flat", cam: { dy: -0.18, dz: 0 }, replies: [["drive", 6], ["drop", 4]] },
-  drop: { tag: "상대 드롭샷", keys: overhead({}, { re: -0.3 }, { rx: -1.7, rz: -0.2, tw: -0.3, lean: 0.15 }), dur: 1.1, hit: 0.5, sh: { y: 0.1, z: 4.5, peak: 0.9, dur: 1.3, fz: 0.78 }, prep: "net", cam: { dy: -0.22, dz: 3.1 }, replies: [["kill", 6], ["lift", 4]] },
+  drop: { tag: "상대 드롭샷", keys: overhead({}, { re: -0.3 }, { rx: -1.7, rz: -0.2, tw: -0.3, lean: 0.15 }), dur: 1.1, hit: 0.5, sh: { y: 0.1, z: 4.5, peak: 0.9, dur: 1.3, fz: 0.78 }, prep: "net", cam: { dy: -0.22, dz: 3.1 }, replies: [["net", 5], ["lift", 5]] },
   serve: { tag: "", keys: [K(0, { rx: -0.5, re: -0.2, lx: -1.3, lz: 0.3, tw: 0.2 }), K(0.38, { rx: 0.9, re: -0.3, lx: -1.2, lz: 0.3, tw: 0.45, lean: 0.1, lg: 0.3 }), K(0.55, { rx: -0.9, re: -0.4, lx: -0.4, tw: -0.1, lean: 0.05, lg: 0.3 }), K(0.78, { rx: -2.6, re: -1.0, lx: -0.3, tw: -0.35 }), K(1)], dur: 1.25, hit: 0.55, sh: { y: 1.3, z: 0.1, peak: 2.9, dur: 1.6, fz: 0.78 }, prep: "high", cam: { dy: 0, dz: -0.25 }, replies: [["smash", 5], ["clear", 2], ["drop", 3]] },
 };
 // 내 샷에 대한 상대 반응 (끝 자세 유지)
@@ -536,9 +548,10 @@ const MY = {
   drive: { label: "DRIVE!", cls: "k-drive", power: 0.9, dur: 0.5, hit: 0.4, roll: 0.05, react: "dive",
     keys: [[0], [0.2, FP(0.6, -0.3, -0.5, -0.2, 0.9, -1.2)], [0.4, FP(0.12, -0.26, -0.95, -0.3, -0.15, -1.35)], [0.65, FP(-0.35, -0.3, -0.72, -0.3, -0.75, -1.35)], [1, FP_IDLE]],
     out: { dx: 2.6, z: 11.5, peak: 0.15, dur: 0.48 } },
-  kill: { label: "NET KILL!", cls: "k-smash", power: 1.2, dur: 0.55, hit: 0.42, roll: -0.04, react: "flinch",
-    keys: [[0], [0.25, FP(0.32, -0.05, -0.7, 0.6, 0.15, -0.35)], [0.42, FP(0.1, -0.25, -1.0, -0.9, 0, 0.15)], [0.65, FP(0.02, -0.45, -0.9, -1.25, 0, 0.3)], [1, FP_IDLE]],
-    out: { dx: 1.2, z: 8.4, peak: 0, dur: 0.28 } },
+  // 헤어핀 넷샷: 네트 앞에 떨어진 셔틀콕을 살짝 들어 올려 네트 바로 너머로 떨어뜨린다
+  net: { label: "NET SHOT!", cls: "k-drop", power: 0.35, dur: 0.7, hit: 0.45, react: "fwd",
+    keys: [[0], [0.25, FP(0.3, -0.35, -0.75, -0.2, 0.15, -0.3)], [0.45, FP(0.18, -0.28, -1.0, 0.25, 0, -0.05)], [0.7, FP(0.12, -0.2, -0.95, 0.45, -0.05, 0.05)], [1, FP_IDLE]],
+    out: { dx: 1.3, z: 7.5, peak: 0.35, dur: 0.95 } },
   lift: { label: "LIFT!", cls: "k-clear", power: 0.4, dur: 0.72, hit: 0.45, react: "back",
     keys: [[0], [0.25, FP(0.35, -0.72, -0.6, -1.0, 0.3, -0.2)], [0.45, FP(0.15, -0.38, -0.95, 0.4, 0, 0)], [0.72, FP(0.05, 0.1, -0.85, 0.9, -0.1, 0.2)], [1, FP_IDLE]],
     out: { dx: 1.6, z: 13.6, peak: 4.2, dur: 1.6 } },
