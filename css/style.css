@@ -397,3 +397,14 @@ mark { background-repeat: no-repeat; background-size: 100% 100%; }
 .ld-tip p.in { animation: fadeIn .4s ease; }
 .ld-tip b { color: var(--c); }
 .ld-skip { margin-top: 10px; font-size: 13px; color: var(--mute); }
+
+/* 반 · 이름 입력 */
+.who { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.nick.need { animation: shake .45s; border-color: var(--red); }
+.nick.cls { gap: 8px; padding-right: 6px; }
+.nick select { flex: 1; width: 0; min-width: 0; appearance: none; -webkit-appearance: none; background: rgba(255,255,255,.06) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238d96c2' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 12px center / 10px;
+  border: 1px solid var(--line); border-radius: 10px; color: #fff; font: 700 16px var(--kr); padding: 9px 30px 9px 12px; margin: 4px 0; outline: none; }
+.nick select:invalid, .nick select option[value=""] { color: var(--mute); }
+.nick select option { color: #111; }
+.mg-row b small { color: var(--mute); font-weight: 500; font-size: 11px; }
+.who .nick > span { width: 30px; }

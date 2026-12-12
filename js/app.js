@@ -50,7 +50,11 @@ function hasWebGL() { try { return !!document.createElement("canvas").getContext
 
 const app = $("#app");
 let cleanup = null;
-const nick = () => localStorage.getItem("vl.nick") || "";
+// 학생 정보: 반(학년-반) + 이름. 랭킹은 같은 반끼리만 비교
+const nick = () => localStorage.getItem("vl.name") || "";
+const myCls = () => localStorage.getItem("vl.cls") || "";
+const clsLabel = (c) => { const [g, k] = (c || "").split("-"); return g && k ? `${g}학년 ${k}반` : ""; };
+if (!localStorage.getItem("vl.name") && localStorage.getItem("vl.nick")) localStorage.setItem("vl.name", localStorage.getItem("vl.nick").slice(0, 10)); // 예전 닉네임 이어받기
 const bests = () => { try { return JSON.parse(localStorage.getItem("vl.best")) || {}; } catch { return {}; } };
 
 // ── 홈 ──
@@ -73,7 +77,13 @@ function home() {
         <p>같은 반 친구들과 겨루는 고교 영어 3종 리그</p>
       </header>
     </div>
-    <label class="nick"><span>닉네임</span><input id="nick" maxlength="12" placeholder="예) 2반 김보카" autocomplete="off" value="${esc(nick())}"></label>
+    <div class="who">
+      <div class="nick cls"><span>반</span>
+        <select id="grade" aria-label="학년"><option value="">학년</option>${[1, 2, 3].map((g) => `<option value="${g}" ${myCls().split("-")[0] == g ? "selected" : ""}>${g}학년</option>`).join("")}</select>
+        <select id="klass" aria-label="반"><option value="">반</option>${Array.from({ length: 15 }, (_, i) => i + 1).map((k) => `<option value="${k}" ${myCls().split("-")[1] == k ? "selected" : ""}>${k}반</option>`).join("")}</select>
+      </div>
+      <label class="nick"><span>이름</span><input id="nick" maxlength="10" placeholder="예) 김보카" autocomplete="off" value="${esc(nick())}"></label>
+    </div>
     <div class="cards" id="cards"></div>
     <div class="home-actions">
       <button class="btn rank" id="rank">🏆 반 랭킹</button>
@@ -93,7 +103,10 @@ function home() {
         best ? el("span", { class: "best" }, `최고 ${best.score.toLocaleString()} · ${best.grade}`) : null),
       el("span", { class: "card-go" }, "▶")));
   });
-  $("#nick", s).addEventListener("input", (e) => localStorage.setItem("vl.nick", e.target.value.trim().slice(0, 12)));
+  $("#nick", s).addEventListener("input", (e) => localStorage.setItem("vl.name", e.target.value.trim().slice(0, 10)));
+  const saveCls = () => { const g = $("#grade", s).value, k = $("#klass", s).value; localStorage.setItem("vl.cls", g && k ? `${g}-${k}` : ""); };
+  $("#grade", s).onchange = saveCls; $("#klass", s).onchange = saveCls;
+  s.querySelectorAll(".who input, .who select").forEach((i) => i.addEventListener(i.tagName === "INPUT" ? "input" : "change", () => i.closest(".nick").classList.remove("need")));
   $("#qual", s).onclick = (e) => {
     const order = ["auto", "high", "low"], next = order[(order.indexOf(qPref()) + 1) % 3];
     try { localStorage.setItem("vl-quality", next); sessionStorage.removeItem("vl-autolow"); } catch {}
@@ -111,7 +124,9 @@ function home() {
 
 function go(k) {
   unlockAudio(); sfx.tap();
-  if (!nick()) { const i = $("#nick"); i.focus(); i.classList.remove("need"); void i.offsetWidth; i.classList.add("need"); toast("닉네임을 먼저 입력해 주세요"); return; }
+  const need = (sel, msg) => { const i = $(sel); i.focus(); const box = i.closest(".nick"); box.classList.remove("need"); void box.offsetWidth; box.classList.add("need"); toast(msg); };
+  if (!myCls()) return need(!$("#grade").value ? "#grade" : "#klass", "반을 먼저 선택해 주세요");
+  if (!nick()) return need("#nick", "이름을 먼저 입력해 주세요");
   intro(k);
 }
 
@@ -252,7 +267,7 @@ async function result(r) {
   const st = STAGES[r.stage];
   const acc = r.total ? r.correct / r.total : 0;
   const grade = gradeOf(acc);
-  const res = { ...r, acc, grade, nick: nick() };
+  const res = { ...r, acc, grade, nick: nick(), cls: myCls() };
   const b = bests();
   const newBest = r.score > 0 && (!b[r.stage] || b[r.stage].score < r.score);
   if (newBest) { b[r.stage] = { score: r.score, grade }; localStorage.setItem("vl.best", JSON.stringify(b)); }
@@ -292,7 +307,7 @@ async function result(r) {
     const unsub = watchScores((list) => {
       const arr = sortStage(list, r.stage);
       const i = arr.findIndex((x) => x.id === sv.id);
-      $("#res-rank", s).innerHTML = i >= 0 ? `${net.mode === "cloud" && net.roomId ? esc(net.roomName) : "이 기기"} 랭킹 <b>${i + 1}위</b> / ${arr.length}명${sv.best ? "" : " <small>(최고 기록 기준)</small>"}` : "";
+      $("#res-rank", s).innerHTML = i >= 0 ? `${clsLabel(myCls())} 랭킹 <b>${i + 1}위</b> / ${arr.length}명${sv.best ? "" : " <small>(최고 기록 기준)</small>"}` : "";
       setTimeout(() => unsub && unsub(), 0);
     });
   } catch (e) { console.warn(e); $("#res-rank", s).textContent = "랭킹 저장 실패 (인터넷 연결 확인)"; }
@@ -303,18 +318,19 @@ function wrongCard(w) {
   return `<div class="wcard"><div class="wh">${esc(w.head)}</div><p>${q}</p><div class="wa"><span class="ok">정답 ${esc(w.a)}</span><span class="no">내 답 ${esc(w.mine)}</span></div><small>${esc(w.e)}</small></div>`;
 }
 
-function sortStage(list, stage) { return list.filter((x) => x.stage === stage).sort((a, b) => b.score - a.score || a.time - b.time); }
+// cls를 주면 그 반 기록만 (null이면 전체: 선생님 관리용)
+function sortStage(list, stage, cls = myCls()) { return list.filter((x) => x.stage === stage && (cls === null || x.cls === cls)).sort((a, b) => b.score - a.score || a.time - b.time); }
 
 // ── 랭킹 ──
 function ranking(stage = "clock") {
   const m = modal("ranking");
   let cur = stage, data = [];
   m.box.innerHTML = `
-    <div class="rk-head"><h2>🏆 ${net.mode === "cloud" && net.roomId ? esc(net.roomName) : "이 기기"} 랭킹</h2><button class="icon-btn" data-x>✕</button></div>
+    <div class="rk-head"><h2>🏆 ${clsLabel(myCls()) || "우리 반"} 랭킹</h2><button class="icon-btn" data-x>✕</button></div>
     <div class="rk-kings" id="rk-kings"></div>
     <div class="tabs">${ORDER.map((k) => `<button data-t="${k}" class="c-${STAGES[k].color}">${STAGES[k].lv}</button>`).join("")}</div>
     <div class="rk-list" id="rk-list"></div>
-    <p class="rk-note">각자 최고 기록만 반영돼요${net.mode === "cloud" && net.roomId ? " · 실시간 업데이트" : ""}</p>`;
+    <p class="rk-note">같은 반 친구들끼리만 순위를 매겨요 · 각자 최고 기록만 반영${net.mode === "cloud" && net.roomId ? " · 실시간" : " · 이 기기 기록"}</p>`;
   m.box.querySelector("[data-x]").onclick = () => m.close();
   m.box.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { cur = b.dataset.t; draw(); }));
   function draw() {
@@ -323,12 +339,12 @@ function ranking(stage = "clock") {
       const top = sortStage(data, k)[0];
       return `<div class="king c-${STAGES[k].color}"><small>${STAGES[k].emoji} ${STAGES[k].lv} 1등</small><b>${top ? esc(top.nick) : "—"}</b><span>${top ? top.score.toLocaleString() : ""}</span></div>`;
     }).join("");
-    const arr = sortStage(data, cur), me = myScoreId(cur, nick());
+    const arr = sortStage(data, cur), me = myScoreId(cur, nick(), myCls());
     const mi = arr.findIndex((x) => x.id === me);
     const row = (x, i) => `<div class="rk-row ${x.id === me ? "me" : ""}"><span class="rk-n n${i + 1}">${i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1}</span><b>${esc(x.nick)}</b><span class="rk-g g-${x.grade}">${x.grade}</span><span class="rk-s">${x.score.toLocaleString()}</span><small>${fmtTime(x.time * 1000)}</small></div>`;
     $("#rk-list", m.box).innerHTML = arr.length
       ? arr.slice(0, 10).map(row).join("") + (mi >= 10 ? `<div class="rk-gap">⋯</div>${row(arr[mi], mi)}` : "")
-      : `<div class="rk-empty">아직 기록이 없어요.<br>첫 번째 1등이 되어 보세요!</div>`;
+      : myCls() ? `<div class="rk-empty">아직 ${clsLabel(myCls())} 기록이 없어요.<br>첫 번째 1등이 되어 보세요!</div>` : `<div class="rk-empty">홈 화면에서 <b>반</b>을 선택하면<br>우리 반 랭킹을 볼 수 있어요.</div>`;
   }
   const unsub = watchScores((list) => { data = list; draw(); });
   m.onclose = () => unsub && unsub();
@@ -356,8 +372,8 @@ function teacher() {
     let cur = "clock", data = [];
     const draw = () => {
       m.box.querySelectorAll("[data-t]").forEach((b) => b.classList.toggle("on", b.dataset.t === cur));
-      const arr = sortStage(data, cur);
-      $("#mg", m.box).innerHTML = arr.length ? arr.map((x, i) => `<div class="mg-row"><span>${i + 1}</span><b>${esc(x.nick)}</b><span>${x.score.toLocaleString()}</span><button data-del="${esc(x.id)}">삭제</button></div>`).join("") : `<div class="rk-empty">기록 없음</div>`;
+      const arr = sortStage(data, cur, null);
+      $("#mg", m.box).innerHTML = arr.length ? arr.map((x, i) => `<div class="mg-row"><span>${i + 1}</span><b>${x.cls ? `<small>${esc(clsLabel(x.cls))}</small> ` : ""}${esc(x.nick)}</b><span>${x.score.toLocaleString()}</span><button data-del="${esc(x.id)}">삭제</button></div>`).join("") : `<div class="rk-empty">기록 없음</div>`;
       m.box.querySelectorAll("[data-del]").forEach((b) => (b.onclick = async () => { if (await confirmBox("기록 삭제", "이 기록을 지울까요?", "삭제")) deleteScore(b.dataset.del); }));
     };
     m.box.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { cur = b.dataset.t; draw(); }));
@@ -369,7 +385,7 @@ function teacher() {
 
   if (net.mode === "cloud") {
     m.box.innerHTML = `${head}
-      <p>반을 만들면 <b>학생용 링크</b>와 <b>관리 링크</b>가 생겨요. 학생들은 학생용 링크(QR)로 들어와 닉네임만 입력하면 반 랭킹에 참여해요.</p>
+      <p>반을 만들면 <b>학생용 링크</b>와 <b>관리 링크</b>가 생겨요. 학생들은 학생용 링크(QR)로 들어와 반과 이름을 입력하면 같은 반 친구들끼리 순위가 매겨져요.</p>
       <label class="field"><span>반 이름</span><input id="rname" maxlength="30" placeholder="예) 2학년 3반"></label>
       <button class="btn primary" id="mk">반 만들기</button>
       <div id="made"></div>`;
@@ -393,7 +409,7 @@ function teacher() {
 
   // 로컬 모드
   m.box.innerHTML = `${head}
-    <p><b>현재 로컬 모드</b>예요. 기록이 각 기기(휴대폰)에만 저장돼요.<br>여러 학생이 한 기기를 돌려 쓰면 닉네임별로 순위가 매겨져요.</p>
+    <p><b>현재 로컬 모드</b>예요. 기록이 각 기기(휴대폰)에만 저장돼요.<br>여러 학생이 한 기기를 돌려 쓰면 반별로 나뉘어 이름마다 순위가 매겨져요.</p>
     <p class="hint">반 전체 실시간 랭킹을 쓰려면 <code>js/firebase-config.js</code>에 Firebase 설정을 넣어 주세요. (README 참고)</p>
     <button class="btn danger" id="reset">이 기기 기록 초기화</button>`;
   bind();

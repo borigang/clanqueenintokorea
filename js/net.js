@@ -78,21 +78,21 @@ const LKEY = () => `vl.scores.${net.roomId || "local"}`;
 const readLocal = () => { try { return JSON.parse(localStorage.getItem(LKEY())) || []; } catch { return []; } };
 const localSubs = new Set();
 
-// 같은 사람(클라우드: 기기 uid / 로컬: 닉네임)의 단계별 최고 기록만 남김
+// 같은 사람(클라우드: 기기 uid / 로컬: 반+이름)의 단계별 최고 기록만 남김
 export async function submitScore(r) {
-  const rec = { nick: r.nick, stage: r.stage, score: Math.round(r.score), grade: r.grade, acc: Math.round(r.acc * 100), time: Math.round(r.timeMs / 1000), at: Date.now() };
+  const rec = { nick: r.nick, cls: r.cls || "", stage: r.stage, score: Math.round(r.score), grade: r.grade, acc: Math.round(r.acc * 100), time: Math.round(r.timeMs / 1000), at: Date.now() };
   if (net.mode === "cloud" && net.roomId) {
     const { fs, db } = fb;
     const id = `${net.uid}_${r.stage}`;
     const ref = fs.doc(db, "rooms", net.roomId, "scores", id);
     const old = await fs.getDoc(ref);
     const better = !old.exists() || old.data().score < rec.score;
-    const data = better ? { ...rec, uid: net.uid } : { ...old.data(), nick: rec.nick };
+    const data = better ? { ...rec, uid: net.uid } : { ...old.data(), nick: rec.nick, cls: rec.cls };
     await fs.setDoc(ref, data);
     return { id, best: better };
   }
   const list = readLocal();
-  const id = `${rec.nick}_${r.stage}`;
+  const id = `${rec.cls}_${rec.nick}_${r.stage}`;
   const i = list.findIndex((x) => x.id === id);
   let better = true;
   if (i >= 0) { better = list[i].score < rec.score; if (better) list[i] = { id, ...rec }; }
@@ -112,7 +112,7 @@ export function watchScores(cb) {
   return () => localSubs.delete(cb);
 }
 
-export function myScoreId(stage, nick) { return net.mode === "cloud" && net.roomId ? `${net.uid}_${stage}` : `${nick}_${stage}`; }
+export function myScoreId(stage, nick, cls = "") { return net.mode === "cloud" && net.roomId ? `${net.uid}_${stage}` : `${cls}_${nick}_${stage}`; }
 
 export async function deleteScore(id) {
   if (net.mode === "cloud" && net.roomId) { const { fs, db } = fb; return fs.deleteDoc(fs.doc(db, "rooms", net.roomId, "scores", id)); }
